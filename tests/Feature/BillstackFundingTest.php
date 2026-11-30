@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BillstackAccount;
+use App\Models\User;
+use App\Models\WalletTransaction;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class BillstackFundingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.billstack.url' => 'https://billstack.example.test/v2', 'services.billstack.secret_key' => 'test-billstack-secret']);
+        Http::preventStrayRequests();
+    }
+
+    #[TestWith(['9PSB'])]
+    #[TestWith(['PALMPAY'])]
+    public function test_reservation_is_bank_specific_and_repeated_submission_reuses_the_account(string $bank): void
+    {
+        $user = User::factory()->create(['phone' => '+2348012345678']);
+        $this->actingAs($user);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::response([
+            'status' => true, 'data' => ['reference' => 'provider-ref', 'account' => [
+                ['bank_id' => $bank, 'account_number' => '0123456789', 'account_name' => $user->name],
+            ]],
+        ])]);
+        $identity = $bank === 'PALMPAY' ? ['idType' => 'nin', 'idNumber' => '01234567890'] : [];
+
+        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
+        $account = BillstackAccount::sole();
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer test-billstack-secret')
+            && $request->data() === [
+                'email' => $user->email, 'phone' => '08012345678', 'firstName' => $user->first_name, 'lastName' => $user->surname,
+            ] + $identity + ['reference' => $account->reference, 'bank' => $bank]);
+
+        $this->get(route('dashboard', ['funding' => 1]))->assertOk()->assertSee('0123456789')
+            ->assertDontSee('Wema')->assertDontSee('Monnify')->assertDontSee('Monielinks');
+    }
+
+    public function test_signed_webhook_verifies_the_settled_payment_and_credits_once(): void
+    {
+        $owner = User::factory()->create(['wallet_balance' => 1000]);
+        BillstackAccount::create([
+            'user_id' => $owner->id, 'bank' => '9PSB', 'reference' => 'merchant-ref',
+            'provider_reference' => 'provider-ref', 'account_number' => '0123456789', 'account_name' => $owner->name,
+        ]);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/getTransaction/' => Http::response([
+            'status' => true, 'data' => [
+                'reference' => 'provider-ref', 'session_id' => 'interbank-ref', 'transaction_ref' => 'interbank-ref',
+                'status' => 'SUCCESS', 'is_settled' => true, 'method' => 'TRANSFER',
+                'bank' => '9PSB', 'nuban' => '0123456789', 'amount' => 5000,
+            ],
+        ])]);
+
+        $this->deliver('invalid')->assertUnauthorized();
+        Http::assertNothingSent();
+        $this->deliver()->assertExactJson(['status' => true, 'message' => 'successful']);
+        $this->deliver()->assertOk();
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->data() === ['session_id' => 'interbank-ref']);
+        $this->assertSame(501000, $owner->fresh()->wallet_balance);
+        $this->assertSame(500000, WalletTransaction::sole()->amount);
+        $this->assertDatabaseCount('billstack_payments', 1);
+    }
+
+    public function test_unsettled_payments_are_not_credited(): void
+    {
+        Http::fake(['https://billstack.example.test/v2/thirdparty/getTransaction/' => Http::response([
+            'status' => true, 'data' => ['status' => 'SUCCESS', 'is_settled' => false],
+        ])]);
+
+        $this->deliver()->assertServiceUnavailable();
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
+
+    public function test_retired_gateways_have_no_routes_or_admin_settings(): void
+    {
+        $this->actingAs(User::factory()->administrator()->create());
+
+        foreach (['monnify', 'monielinks'] as $gateway) {
+            $this->post('/api/payments/'.$gateway.'/webhook')->assertNotFound();
+            $this->post('/wallet/'.$gateway.'/account')->assertNotFound();
+            $this->post('/admin/settings/'.$gateway)->assertNotFound();
+        }
+
+        $this->get(route('admin.settings'))->assertOk()->assertDontSee('Monnify')->assertDontSee('Monielinks');
+    }
+
+    private function deliver(?string $signature = null): TestResponse
+    {
+        $timestamp = (string) now()->timestamp;
+        $body = json_encode([
+            'event' => 'PAYMENT_NOTIFICATION', 'data' => [
+                'type' => 'RESERVED_ACCOUNT_TRANSACTION', 'merchant_reference' => 'merchant-ref',
+                'transaction_ref' => 'interbank-ref', 'amount' => '5000.00', 'account' => ['account_number' => '0123456789'],
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        return $this->call('POST', route('billstack.webhook'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WIAXY_TIMESTAMP' => $timestamp,
+            'HTTP_X_WIAXY_SIGNATURE_256' => $signature ?? hash_hmac('sha256', $timestamp.'.'.$body, 'test-billstack-secret'),
+        ], $body);
+    }
+}

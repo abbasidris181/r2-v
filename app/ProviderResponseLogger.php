@@ -1,0 +1,62 @@
+<?php
+
+namespace App;
+
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Log;
+use Monolog\Formatter\JsonFormatter;
+use Throwable;
+
+class ProviderResponseLogger
+{
+    /**
+     * @param  array<string, int|string|null>  $context
+     * @param  list<string|null>  $credentials
+     */
+    public static function response(string $service, Response $response, array $context = [], array $credentials = []): void
+    {
+        $body = $response->body();
+        foreach ([config('services.verify.token'), ...$credentials] as $credential) {
+            if (! is_string($credential) || $credential === '') {
+                continue;
+            }
+
+            $json = json_encode($credential, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);
+            $body = str_replace([substr($json, 1, -1), $credential], '[REDACTED]', $body);
+        }
+
+        $body = preg_replace(
+            '/("(?:access[_-]?token|refresh[_-]?token|token|api[_-]?key|secret[_-]?key|client[_-]?secret|webhook[_-]?secret|password|authorization)"\s*:\s*)"(?:[^"\\\\]|\\\\.)*"/i',
+            '$1"[REDACTED]"',
+            $body,
+        );
+
+        self::write($service, 'info', 'Provider response received.', [
+            ...$context, 'http_status' => $response->status(), 'response_body' => $body,
+        ]);
+    }
+
+    /** @param array<string, int|string|null> $context */
+    public static function failure(string $service, Throwable $exception, array $context = []): void
+    {
+        self::write($service, 'warning', 'Provider request could not complete.', [...$context, 'error_type' => $exception::class]);
+    }
+
+    /** @param array<string, int|string|null> $context */
+    private static function write(string $service, string $level, string $message, array $context): void
+    {
+        try {
+            $date = now('Africa/Lagos')->toDateString();
+            $safeName = preg_replace('/[^a-z0-9-]/', '-', strtolower($service));
+            Log::build([
+                'driver' => 'single',
+                'path' => config('logging.provider_path')."/{$safeName}-{$date}.log",
+                'permission' => 0600,
+                'locking' => true,
+                'formatter' => JsonFormatter::class,
+            ])->log($level, $message, ['service' => $service, ...$context]);
+        } catch (Throwable) {
+            error_log('Provider response log could not be written.');
+        }
+    }
+}
