@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Redirect direct requests for the public prefix when served from the project root.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{DOCUMENT_ROOT}/public/index.php -f
+    RewriteCond %{THE_REQUEST} "\s/+public(?:[/?]|\s)"
+    RewriteRule ^([^/].*)?$ /$1 [R=308,END]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

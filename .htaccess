@@ -1,0 +1,25 @@
+Options -Indexes -MultiViews
+
+RewriteEngine On
+
+# Let cPanel validate the domain for HTTPS.
+RewriteRule ^\.well-known/(acme-challenge|pki-validation)/[A-Za-z0-9_-]+(\.txt)?$ - [END]
+
+# Keep hidden files and directories private.
+RewriteRule (^|/)\. - [F]
+
+# Preserve credentials and CSRF headers for Laravel.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteCond %{HTTP:X-XSRF-Token} .
+RewriteRule ^ - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+# Canonicalize old browser links that included /public.
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^public(?:/([^/].*)?)?$ /$1 [R=308,END]
+
+# Only serve files from Laravel's public directory.
+RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+RewriteRule ^((?!public/).+)$ public/$1 [END]
+
+RewriteRule ^ public/index.php [END]
