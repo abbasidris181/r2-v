@@ -110,11 +110,20 @@ abstract class ServicePageController extends Controller
         $this->destination = to_route($route, $parameters);
     }
 
+    protected function toast(string $type, string $message): void
+    {
+        session()->flash('toast', compact('type', 'message'));
+    }
+
     protected function finish(Request $request, string $route, array $parameters = []): RedirectResponse
     {
         $feedback = array_intersect_key(get_object_vars($this), array_flip(['submittedReference', 'showAvailability', 'notice', 'batchId', 'totalCharged', 'submittedCount', 'submittedPriceMinor']));
         if ($feedback !== []) {
             $request->session()->flash(static::class, $feedback);
+        }
+
+        if (! empty($feedback['submittedReference'])) {
+            $this->toast('success', 'Request submitted successfully.');
         }
 
         return $this->destination ?? to_route($route, $parameters);

@@ -20,7 +20,7 @@
             <p class="mt-1 text-sm leading-6 text-slate-500">Verify using your 11-digit BVN or an 11-digit phone number starting with 0.</p>
         </div>
         @include('portal.service-price', ['price' => $price])
-        <form method="POST" action="{{ route(($version === 'v2' ? 'bvn.v2.submit' : 'bvn.verify.submit')) }}" class="flex flex-col gap-6 p-6 sm:p-8">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}"><noscript><button type="submit" class="button button-secondary" name="_configure" value="1" formnovalidate>Update form</button></noscript>
+        <form method="POST" data-verification-form action="{{ route(($version === 'v2' ? 'bvn.v2.submit' : 'bvn.verify.submit')) }}" class="flex flex-col gap-6 p-6 sm:p-8">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}"><noscript><button type="submit" class="button button-secondary" name="_configure" value="1" formnovalidate>Update form</button></noscript>
             <div>
                 <label for="bvn-method" class="mb-2 block text-sm font-medium">Verification method</label>
                 <select name="method" data-configure id="bvn-method" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
@@ -56,7 +56,7 @@
             <div class="border-t border-slate-100 pt-6">
                 <button type="submit" @disabled(! $canSubmit) class="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 8 4v5c0 4-4 7-8 9-4-2-8-5-8-9V7l8-4Z" stroke-linejoin="round"/><path d="m8 12 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>Verify</span>
+                    <span data-verify-label>Verify</span>
                     
                 </button>
             </div>

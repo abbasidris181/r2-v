@@ -118,6 +118,7 @@ class NinVerificationController extends ServicePageController
         if (in_array($this->method, ['nin', 'phone'], true)) {
             $record = $provider->verify(Auth::user(), $this->method === 'phone' ? $this->phone : $this->nin, $this->requestKey, $this->method, $this->version);
             if ($record->status === 'successful') {
+                $this->toast('success', 'Verification successful.');
                 $this->redirectRoute('nin.'.$this->version.'.result', ['verification' => $record->reference]);
             } elseif ($record->status === 'charged_error') {
                 $this->requestKey = (string) Str::uuid();
@@ -126,7 +127,9 @@ class NinVerificationController extends ServicePageController
                 $this->requestKey = (string) Str::uuid();
                 $this->addError('verification', 'Verification could not be completed. Any verification charge has been returned to your wallet. '.$record->field('error'));
             } else {
-                $this->addError('verification', 'This verification is still processing. Check your history before trying again.');
+                $message = 'This verification is still processing. Check your history before trying again.';
+                $this->toast('pending', $message);
+                $this->addError('verification', $message);
             }
 
             return;

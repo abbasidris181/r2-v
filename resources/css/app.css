@@ -28,7 +28,7 @@
     }
 
     .brand {
-        @apply inline-grid size-8 place-items-center rounded-md bg-ink text-sm font-medium text-paper md:size-10;
+        @apply inline-grid min-h-8 min-w-8 max-w-[60%] px-3 place-items-center rounded-md bg-ink text-center text-sm font-medium text-paper wrap-anywhere md:min-h-10 md:min-w-10;
     }
 
     .page {
@@ -175,5 +175,126 @@
 
     .app-sidebar [aria-current='page'] {
         @apply bg-indigo-50 text-indigo-700;
+    }
+}
+
+@layer components {
+    .whatsapp-support-button {
+        box-shadow: 0 0 14px 3px rgb(37 211 102 / 48%), 0 0 28px 8px rgb(37 211 102 / 23%);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .whatsapp-support-button {
+            animation: whatsapp-glow 2.8s ease-in-out infinite alternate;
+        }
+    }
+}
+
+@keyframes whatsapp-glow {
+    to {
+        box-shadow: 0 0 20px 6px rgb(37 211 102 / 65%), 0 0 38px 12px rgb(37 211 102 / 32%);
+    }
+}
+
+.feedback-toast {
+    --feedback-accent: #166534;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: min(26rem, calc(100% - 2rem));
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--feedback-accent) 25%, transparent);
+    border-inline-start: 4px solid var(--feedback-accent);
+    border-radius: 12px;
+    background: #ecfdf5;
+    color: var(--feedback-accent);
+    box-shadow: 0 12px 36px rgb(30 25 25 / 16%);
+    overflow-wrap: anywhere;
+}
+
+.feedback-toast[data-feedback-toast],
+.feedback-toast[data-request-timeout] {
+    position: fixed;
+    z-index: 100;
+    inset-block-start: 5rem;
+    inset-inline-end: 1rem;
+}
+
+.feedback-error {
+    --feedback-accent: #991b1b;
+    background: #fef2f2;
+}
+
+.feedback-pending {
+    --feedback-accent: #075985;
+    background: #e0f2fe;
+}
+
+.feedback-icon,
+.feedback-spinner {
+    flex: 0 0 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+}
+
+.feedback-icon {
+    text-align: center;
+    background: color-mix(in srgb, var(--feedback-accent) 12%, transparent);
+    font-weight: 700;
+}
+
+.feedback-toast p {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.feedback-toast button {
+    flex: none;
+    margin-inline-start: auto;
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
+.feedback-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: grid;
+    place-items: center;
+    background: rgb(30 25 25 / 28%);
+}
+
+.feedback-overlay[hidden],
+.feedback-toast[hidden] {
+    display: none;
+}
+
+.feedback-spinner {
+    position: relative;
+    display: grid;
+    flex-basis: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    font-weight: 700;
+}
+
+.feedback-spinner::before {
+    position: absolute;
+    inset: 0;
+    border: 3px solid #bae6fd;
+    border-top-color: var(--feedback-accent);
+    border-radius: inherit;
+    content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .feedback-spinner::before {
+        animation: feedback-spin 0.8s linear infinite;
+    }
+
+    @keyframes feedback-spin {
+        to { transform: rotate(1turn); }
     }
 }

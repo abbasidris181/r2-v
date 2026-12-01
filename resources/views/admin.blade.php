@@ -9,5 +9,6 @@
     </head>
     <body class="site">
         {{ $content }}
+        <x-request-feedback />
     </body>
 </html>

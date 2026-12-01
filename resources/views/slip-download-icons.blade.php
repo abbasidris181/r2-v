@@ -6,7 +6,7 @@
                     <img src="{{ asset('assets/card_and_Slip/'.$slip['sample']) }}" alt="" class="h-7 w-11 object-contain">
                 </a>
             @elseif ($slip['price'] !== null)
-                <form method="POST" action="{{ route($slipRoute.'.purchase', [$referenceParameter => $recordReference, 'slip' => $key]) }}">
+                <form method="POST" data-skip-progress action="{{ route($slipRoute.'.purchase', [$referenceParameter => $recordReference, 'slip' => $key]) }}">
                     @csrf
                     <input type="hidden" name="expected_price" value="{{ $slip['price'] }}">
                     <button type="submit" title="Buy &amp; download {{ $slip['label'] }}" aria-label="Buy &amp; download {{ $slip['label'] }} for ₦{{ \App\Money::format($slip['price']) }}" class="inline-flex rounded-md p-1 transition hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-500">

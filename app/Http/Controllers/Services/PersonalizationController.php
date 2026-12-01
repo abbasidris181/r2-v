@@ -68,6 +68,7 @@ class PersonalizationController extends ServicePageController
             $queued = $provider->submitBulk(Auth::user(), $ids);
             $existing = count($ids) - $queued;
             $this->notice = "{$queued} queued, {$existing} already in your history.";
+            $this->toast('pending', $this->notice);
 
             return;
         }
@@ -76,6 +77,8 @@ class PersonalizationController extends ServicePageController
         if ($record->last_error !== null) {
             $this->addError('personalization', $record->last_error);
         }
+
+        $this->showRequestStatus($record);
     }
 
     private function checkResult(string $reference, PersonalizationService $provider): void
@@ -85,10 +88,20 @@ class PersonalizationController extends ServicePageController
         $record = $provider->check(Auth::user(), $reference);
         $this->selectedReference = $record->reference;
         if ($record->last_error !== null) {
-            session()->flash('status', $record->last_error);
+            $this->toast('error', $record->last_error);
         } else {
             $this->notice = $record->provider_status ?? $record->statusLabel();
+            $this->showRequestStatus($record);
         }
+    }
+
+    private function showRequestStatus(PersonalizationRequest $record): void
+    {
+        $this->toast(...match ($record->status) {
+            'successful' => ['success', 'Personalization completed.'],
+            'failed' => ['error', 'Personalization failed. Check your history for details.'],
+            default => ['pending', 'Personalization is awaiting confirmation.'],
+        });
     }
 
     public function viewResult(string $reference): void

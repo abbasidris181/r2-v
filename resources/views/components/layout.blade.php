@@ -5,14 +5,14 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ $title }} · R2</title>
+        <title>{{ $title }} · {{ config('app.name') }}</title>
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="site">
         <header class="site-header">
             <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 site-nav">
-                <a class="brand" href="{{ route('home') }}" aria-label="R2 home">R2</a>
+                <a class="brand" href="{{ route('home') }}" aria-label="{{ config('app.name') }} home">{{ config('app.name') }}</a>
 
                 <nav aria-label="Account">
                     @auth
@@ -34,5 +34,6 @@
         <main class="page">
             {{ $slot }}
         </main>
+        <x-request-feedback />
     </body>
 </html>

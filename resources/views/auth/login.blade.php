@@ -15,7 +15,7 @@
         </form>
 
         <p class="panel-footer">
-            New to R2? <a class="text-link" href="{{ route('register') }}">Create an account</a>
+            New to {{ config('app.name') }}? <a class="text-link" href="{{ route('register') }}">Create an account</a>
         </p>
     </section>
 </x-layout>

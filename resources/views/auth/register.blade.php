@@ -2,7 +2,7 @@
     <section class="panel panel-wide" aria-labelledby="page-title">
         <header class="panel-heading">
             <h1 id="page-title" class="page-title">Create your account</h1>
-            <p class="page-description">Enter your details to get started with R2.</p>
+            <p class="page-description">Enter your details to get started with {{ config('app.name') }}.</p>
         </header>
 
         <form method="POST" action="{{ route('register.store') }}" class="account-form">

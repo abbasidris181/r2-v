@@ -50,7 +50,7 @@ class SettingsController extends ServicePageController
     private function initialize(): void
     {
         $settings = SiteSetting::query()->pluck('value', 'key');
-        $this->siteName = $settings->get('site_name') ?: config('app.name');
+        $this->siteName = $settings->get('site_name', '');
         $this->supportEmail = $settings->get('support_email') ?? '';
         $this->supportPhone = $settings->get('support_phone') ?? '';
         $this->whatsappNumber = $settings->get('whatsapp_number') ?? '';
@@ -68,7 +68,7 @@ class SettingsController extends ServicePageController
         $this->whatsappNumber = trim($this->whatsappNumber);
         $this->whatsappUrl = trim($this->whatsappUrl);
         $this->validate([
-            'siteName' => ['required', 'string', 'max:100'],
+            'siteName' => ['nullable', 'string', 'max:100'],
             'supportEmail' => ['nullable', 'email', 'max:255'],
             'supportPhone' => ['nullable', 'string', 'max:30', 'regex:/\A[+0-9 ()-]+\z/'],
             'whatsappUrl' => ['nullable', 'string', 'max:2048', 'url:http,https'],
@@ -93,7 +93,7 @@ class SettingsController extends ServicePageController
             AdminAudit::create(['actor_id' => Auth::id(), 'event' => 'settings.updated', 'details' => ['keys' => array_keys($settings)]]);
         });
 
-        config(['app.name' => $this->siteName, 'services.whatsapp.number' => $this->whatsappNumber, 'services.whatsapp.url' => $this->whatsappUrl]);
+        config(['services.whatsapp.number' => $this->whatsappNumber, 'services.whatsapp.url' => $this->whatsappUrl]);
         session()->flash('status', 'Site settings saved.');
     }
 

@@ -122,8 +122,22 @@ class InstantIpeController extends ServicePageController
         $this->reset('trackingInput', 'preparedInput');
         $this->showAvailability = true;
         if (count($this->trackingIds) === 1) {
-            $service->submitRequest($submission->requests->sole()->id);
+            $record = $submission->requests->sole();
+            $service->submitRequest($record->id);
+            $this->showRequestStatus($record->refresh());
+
+            return;
         }
+        $this->toast('pending', 'Instant IPE batch received. Check your history for updates.');
+    }
+
+    private function showRequestStatus(InstantIpeRequest $record): void
+    {
+        $this->toast(...match ($record->status) {
+            'successful' => ['success', 'Instant IPE request completed.'],
+            'failed' => ['error', 'Instant IPE request failed. Check your history for details.'],
+            default => ['pending', 'Instant IPE request received. Check your history for updates.'],
+        });
     }
 
     private function checkStatus(int $requestId, InstantIpeService $service): void
@@ -146,6 +160,8 @@ class InstantIpeController extends ServicePageController
         if (! $service->checkRequest($record->id)) {
             $this->addError('statusCheck', 'A status check is already running or was completed recently. Please wait a few seconds.');
         }
+
+        $this->showRequestStatus($record->refresh());
     }
 
     public function viewBatch(string $batchId): void

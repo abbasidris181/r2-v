@@ -17,7 +17,12 @@ class EnsureServiceIsAvailable
                 abort(503, 'This service is temporarily unavailable. Please try again later.');
             }
 
-            return redirect()->route('dashboard')->with('status', 'This service is temporarily unavailable. Please try again later.');
+            $message = 'This service is temporarily unavailable. Please try again later.';
+
+            return redirect()->route('dashboard')->with([
+                'status' => $message,
+                'toast' => ['type' => 'pending', 'message' => $message],
+            ]);
         }
 
         return $next($request);

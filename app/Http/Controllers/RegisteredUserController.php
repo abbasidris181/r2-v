@@ -55,6 +55,6 @@ class RegisteredUserController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return to_route('dashboard');
+        return to_route('dashboard')->with('status', 'Your account was created successfully.');
     }
 }

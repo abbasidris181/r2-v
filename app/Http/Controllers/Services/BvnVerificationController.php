@@ -83,13 +83,16 @@ class BvnVerificationController extends ServicePageController
 
         $record = $provider->verify(Auth::user(), $this->{$field}, $this->requestKey, $field === 'phone' ? 'bvn_phone' : 'bvn', $this->version);
         if ($record->status === 'successful') {
+            $this->toast('success', 'Verification successful.');
             $this->redirectRoute('bvn.result', ['verification' => $record->reference]);
         } elseif ($record->status === 'failed') {
             $this->requestKey = (string) Str::uuid();
             $hint = $record->field('error');
             $this->addError('verification', 'Verification could not be completed. Any verification charge has been returned to your wallet. '.($hint !== '' ? $hint : 'Please check the '.($field === 'phone' ? 'phone number' : 'BVN').' and try again.'));
         } else {
-            $this->addError('verification', 'This verification is still processing. Check your history before trying again.');
+            $message = 'This verification is still processing. Check your history before trying again.';
+            $this->toast('pending', $message);
+            $this->addError('verification', $message);
         }
     }
 

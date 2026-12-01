@@ -96,7 +96,7 @@
         </header>
 
         <main id="main-content" class="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-            @if (session('status'))
+            @if (session('status') && ! session('toast'))
                 <p role="status" class="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm text-emerald-700">{{ session('status') }}</p>
             @endif
             @include('portal.service-unavailable')
@@ -187,5 +187,6 @@
     @endif
 
 </div>
+        <x-request-feedback />
     </body>
 </html>

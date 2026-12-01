@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -98,5 +99,25 @@ class AccountAccessTest extends TestCase
 
         $this->post(route('login.store'), $credentials)->assertTooManyRequests();
         $this->assertGuest();
+    }
+
+    public function test_guest_branding_uses_the_configured_application_name_or_admin_override(): void
+    {
+        config(['app.name' => 'Default Brand']);
+        $this->get(route('home'))->assertOk()->assertSee('Create your account · Default Brand');
+
+        SiteSetting::create(['key' => 'site_name', 'value' => 'Overridden Brand']);
+        $this->get(route('home'))->assertOk()->assertSee('Create your account · Overridden Brand');
+        $this->get(route('login'))->assertOk()->assertSee('New to Overridden Brand?');
+    }
+
+    public function test_admin_can_clear_the_website_name_override(): void
+    {
+        SiteSetting::create(['key' => 'site_name', 'value' => 'Overridden Brand']);
+        $this->actingAs(User::factory()->administrator()->create())
+            ->post(route('admin.settings.save'), ['siteName' => ''])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('site_settings', ['key' => 'site_name', 'value' => '']);
     }
 }

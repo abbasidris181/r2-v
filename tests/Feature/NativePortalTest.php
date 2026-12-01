@@ -90,7 +90,11 @@ class NativePortalTest extends TestCase
 
         $response = $this->post(route('bvn.v2.submit'), ['method' => 'phone', 'phone' => '08012345678', 'consent' => '1', 'requestKey' => (string) Str::uuid()]);
         $result = BvnVerificationRecord::sole();
-        $response->assertRedirectToRoute('bvn.result', $result->reference);
+        $response->assertRedirectToRoute('bvn.result', $result->reference)
+            ->assertSessionHas('toast', ['type' => 'success', 'message' => 'Verification successful.']);
+        $this->get(route('bvn.result', $result->reference))->assertOk()
+            ->assertSee('Verification successful.')
+            ->assertSee('data-request-progress hidden', false);
         Http::assertSent(fn (Request $request): bool => $request['type'] === 'bvn_with_phone' && $request['idNumber'] === '08012345678');
         $this->get(route('bvn.slip', [$result->reference, 'slip']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get(route('bvn.v2'))->assertOk()
