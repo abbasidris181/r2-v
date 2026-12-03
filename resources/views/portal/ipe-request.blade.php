@@ -1,32 +1,29 @@
 <div class="mx-auto max-w-6xl">
     <x-service-availability :available="$canSubmit">
     @include('portal.service-unavailable')
-    <a href="{{ route('dashboard') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-indigo-600">
-        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Back to dashboard
-    </a>
-    <div class="page-banner mb-7 flex items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
-            @include('portal.service-icon', ['serviceId' => $service, 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-        </span>
-        <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-indigo-600">IPE services</p>
-            <h1>{{ $serviceName }}</h1>
-        </div>
-    </div>
+    <x-service-heading :service-id="$service">{{ $serviceName }}</x-service-heading>
     <section aria-labelledby="ipe-form-heading" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
         <div class="border-b border-slate-100 px-6 py-5 sm:px-8">
             <h2 id="ipe-form-heading">Request details</h2>
-            <p class="mt-1 text-sm leading-6 text-slate-500">Enter your 15-character tracking ID to submit a request.</p>
+            <p class="mt-1 text-sm leading-6 text-slate-500">{{ $service === 'ipe-clearing' ? 'Enter one or more 15-character tracking IDs.' : 'Enter your 15-character tracking ID to submit a request.' }}</p>
         </div>
         @include('portal.service-price', ['price' => $price])
-        <p class="px-6 pt-4 text-sm text-slate-500 sm:px-8">The configured price is deducted from your wallet when you submit. Your request will then be reviewed by an administrator.</p>
+        <p class="px-6 pt-4 text-sm text-slate-500 sm:px-8">Your wallet is charged for each tracking ID submitted for admin review.</p>
         <form method="POST" action="{{ route(($service === 'mod-ipe' ? 'ipe.mod.submit' : 'ipe.clearing.submit')) }}" class="flex flex-col gap-6 p-6 sm:p-8">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}">
             <div>
-                <label for="ipe-tracking-id" class="mb-2 block text-sm font-medium">Tracking ID</label>
-                <input name="trackingId" value="{{ data_get($form, 'trackingId', '') }}" id="ipe-tracking-id" type="text" autocomplete="off" placeholder="Enter your 15-character tracking ID" required minlength="15" maxlength="15" pattern="[A-Za-z0-9]{15}" aria-describedby="tracking-id-help tracking-id-error" @error('trackingId') aria-invalid="true" @enderror class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono">
-                <p id="tracking-id-help" class="mt-2 text-xs text-slate-400">Enter exactly 15 letters or digits. Spaces and symbols are not accepted.</p>
-                @error('trackingId') <p id="tracking-id-error" role="alert" class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                @php($trackingError = $errors->first('trackingId') ?: $errors->first('trackingId.*'))
+                @if ($service === 'ipe-clearing')
+                    <label for="ipe-tracking-id" class="mb-2 block text-sm font-medium">Tracking IDs</label>
+                    <textarea name="trackingId" id="ipe-tracking-id" rows="4" maxlength="2000" autocomplete="off" placeholder="ABC123DEF456GH7&#10;XYZ987UVW654ST3" required aria-describedby="tracking-id-help{{ $trackingError ? ' tracking-id-error' : '' }}" @if ($trackingError) aria-invalid="true" @endif class="field-input font-mono">{{ $trackingId }}</textarea>
+                    <p id="tracking-id-help" class="mt-2 text-xs text-slate-500">Enter up to {{ \App\BulkIdentifiers::LIMIT }} tracking IDs, one per line. Each ID must contain exactly 15 letters or digits.</p>
+                @else
+                    <label for="ipe-tracking-id" class="mb-2 block text-sm font-medium">Tracking ID</label>
+                    <input name="trackingId" value="{{ data_get($form, 'trackingId', '') }}" id="ipe-tracking-id" type="text" autocomplete="off" placeholder="e.g. ABC123DEF456GH7" required minlength="15" maxlength="15" pattern="[A-Za-z0-9]{15}" aria-describedby="tracking-id-help tracking-id-error" @error('trackingId') aria-invalid="true" @enderror class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono">
+                    <p id="tracking-id-help" class="mt-2 text-xs text-slate-400">Enter exactly 15 letters or digits. Spaces and symbols are not accepted.</p>
+                @endif
+                @if ($trackingError)
+                    <p id="tracking-id-error" role="alert" class="mt-2 text-xs text-red-600">{{ $trackingError }}</p>
+                @endif
             </div>
 
             <div class="border-t border-slate-100 pt-6">
@@ -37,7 +34,7 @@
                 </button>
             </div>
             @if ($showAvailability)
-                <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">Request submitted for admin review. Reference: <span class="break-all font-mono">{{ $submittedReference }}</span>. Wallet charged: ₦{{ \App\Money::format($submittedPriceMinor) }}.</p>
+                <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">{{ $submittedCount }} {{ Str::plural('request', $submittedCount) }} submitted for admin review. @if ($submittedCount === 1) Reference: <span class="break-all font-mono">{{ $submittedReference }}</span>. @endif Wallet charged: ₦{{ \App\Money::format($submittedPriceMinor) }}.</p>
             @endif
         </form>
     </section>

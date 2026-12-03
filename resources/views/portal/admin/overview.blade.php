@@ -32,8 +32,8 @@
             <h2 class="mb-5">Recent admin activity</h2>
             <div class="flex flex-col divide-y divide-slate-100">
                 @forelse ($recentActivity as $activity)
-                    <div class="py-4"><p class="text-sm font-semibold">{{ str_replace(['.', '_'], ' ', $activity->event) }}</p><p class="mt-1 text-xs leading-5 text-slate-400">{{ $activity->actor?->name ?? 'System' }} @if ($activity->user) &middot; {{ $activity->user->name }} @endif &middot; {{ $activity->created_at->format('d M Y H:i') }}</p></div>
-                @empty <p class="py-6 text-sm text-slate-400">No admin activity yet.</p> @endforelse
+                    <div class="py-4"><p class="text-sm font-semibold">Site settings updated</p><p class="mt-1 text-xs leading-5 text-slate-400">{{ $activity->actor?->name ?? 'System' }} &middot; {{ $activity->created_at->format('d M Y H:i') }}</p></div>
+                @empty <p class="py-6 text-sm text-slate-400">No site settings changes yet.</p> @endforelse
             </div>
         </section>
         @endcan

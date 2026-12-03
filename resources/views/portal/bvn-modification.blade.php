@@ -1,15 +1,6 @@
 <div class="mx-auto max-w-4xl">
     <x-service-availability :available="$canSubmit">
-    <a href="{{ route('dashboard') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-600">Back to dashboard</a>
-    <div class="page-banner mb-7 flex items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl">
-            @include('portal.service-icon', ['serviceId' => 'bvn-modification', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-        </span>
-        <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-widest">BVN services</p>
-            <h1>BVN modification</h1>
-        </div>
-    </div>
+    <x-service-heading service-id="bvn-modification">BVN modification</x-service-heading>
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         @include('portal.service-price', ['price' => $price])
         @include('portal.service-unavailable')

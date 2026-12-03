@@ -2,22 +2,13 @@
     <x-service-availability :available="$canSubmit">
     @include('portal.service-unavailable')
     @include('portal.service-price', ['price' => $price])
-    <a href="{{ route('dashboard') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-600">Back to dashboard</a>
-    <div class="page-banner mb-7 flex items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl">
-            @include('portal.service-icon', ['serviceId' => 'personalization', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-        </span>
-        <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-widest">NIN services</p>
-            <h1>Personalization</h1>
-        </div>
-    </div>
+    <x-service-heading service-id="personalization">Personalization</x-service-heading>
     <section aria-labelledby="personalization-heading" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <h2 id="personalization-heading" class="mb-5">Submit tracking ID</h2>
         <form method="POST" action="{{ route('personalization.submit') }}" class="flex flex-col gap-5">@csrf
             <div>
                 <label for="personalization-tracking" class="mb-2 block text-sm font-medium">Tracking ID</label>
-                <textarea id="personalization-tracking" name="trackingId" rows="4" maxlength="2000" autocomplete="off" placeholder="Enter one or more 15-character tracking IDs" required aria-describedby="personalization-tracking-help" class="field-input font-mono">{{ $trackingId }}</textarea>
+                <textarea id="personalization-tracking" name="trackingId" rows="4" maxlength="2000" autocomplete="off" placeholder="ABC123DEF456GH7&#10;XYZ987UVW654ST3" required aria-describedby="personalization-tracking-help" class="field-input font-mono">{{ $trackingId }}</textarea>
                 <p id="personalization-tracking-help" class="muted">Enter up to 20 tracking IDs. Separate them with spaces, line breaks, commas, or semicolons. The price is per new ID.</p>
                 @error('trackingId') <p role="alert" class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                 @foreach ($errors->get('trackingId.*') as $messages)<p class="field-error" role="alert">{{ $messages[0] }}</p>@endforeach

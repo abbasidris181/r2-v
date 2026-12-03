@@ -1,9 +1,6 @@
 <div class="mx-auto max-w-4xl">
     <x-service-availability :available="$canSubmit">
-    <a href="{{ route('nin.modification') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-600">← Back to NIN modification</a>
-    <div class="page-banner mb-7">
-        <h1>NIN modification</h1>
-    </div>
+    <x-service-heading service-id="nin-modification">NIN modification</x-service-heading>
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         @include('portal.service-price', ['price' => $price])
         @include('portal.service-unavailable')

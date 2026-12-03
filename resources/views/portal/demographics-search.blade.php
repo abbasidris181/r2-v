@@ -1,16 +1,7 @@
 <div class="mx-auto max-w-4xl">
     <x-service-availability :available="$canSubmit">
         @include('portal.service-unavailable')
-        <a href="{{ route('dashboard') }}" class="mb-6 inline-flex text-sm font-medium text-slate-500 hover:text-indigo-600">Back to dashboard</a>
-        <div class="page-banner mb-7 flex items-center gap-4">
-            <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl">
-                @include('portal.service-icon', ['serviceId' => 'demographics-search', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-            </span>
-            <div>
-                <p class="mb-1 text-xs font-semibold uppercase tracking-widest">NIN services</p>
-                <h1>Demographics Search</h1>
-            </div>
-        </div>
+        <x-service-heading service-id="demographics-search">Demographics Search</x-service-heading>
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             @include('portal.service-price', ['price' => $price])
             <form method="POST" action="{{ route('demographics.search.submit') }}" class="flex flex-col gap-6 p-6 sm:p-8">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}">

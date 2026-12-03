@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\CheckInstantIpeStatus;
 use App\Jobs\SubmitInstantIpeRequest;
+use App\Models\AdminAudit;
 use App\Models\BvnVerificationRecord;
 use App\Models\InstantIpeRequest;
 use App\Models\InstantIpeSubmission;
@@ -39,6 +40,19 @@ class NativePortalTest extends TestCase
         ] as $route) {
             $this->get(route($route))->assertOk()->assertDontSee('/livewire/', false);
         }
+    }
+
+    public function test_admin_overview_shows_only_site_settings_activity(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        AdminAudit::factory()->for($admin, 'actor')->create(['event' => 'settings.updated']);
+        AdminAudit::factory()->count(10)->for($admin, 'actor')->create(['event' => 'service_request.submitted']);
+        AdminAudit::factory()->for($admin, 'actor')->create(['event' => 'prices.updated']);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Site settings updated')
+            ->assertDontSee('service request submitted')
+            ->assertDontSee('prices updated');
     }
 
     public function test_admin_pages_and_separate_settings_forms(): void
@@ -141,6 +155,42 @@ class NativePortalTest extends TestCase
         Storage::disk('local')->assertExists($record->screenshot_path);
         $this->get(route('service-requests.proof', $record))->assertDownload();
         $this->actingAs(User::factory()->create())->get(route('service-requests.proof', $record))->assertNotFound();
+    }
+
+    public function test_ipe_clearing_submits_each_tracking_id_and_charges_once_on_retry(): void
+    {
+        $customer = User::factory()->create(['wallet_balance' => 5000]);
+        $this->actingAs($customer);
+        ServicePrice::factory()->create(['service' => 'ipe-clearing', 'method' => 'tracking', 'amount' => 1000]);
+
+        $ids = ['ABC123DEF456GH7', 'XYZ987UVW654RST'];
+        $data = ['trackingId' => implode("\r\n", $ids), 'requestKey' => (string) Str::uuid()];
+
+        $this->get(route('ipe.clearing'))->assertOk()->assertSee('<textarea name="trackingId"', false);
+        $this->post(route('ipe.clearing.submit'), $data)->assertRedirectToRoute('ipe.clearing');
+        $this->get(route('ipe.clearing'))->assertOk()->assertSee('2 requests submitted for admin review.');
+        $this->post(route('ipe.clearing.submit'), $data)->assertRedirectToRoute('ipe.clearing');
+
+        $requests = ServiceRequest::query()->where('service', 'ipe-clearing')->orderBy('id')->get();
+        $this->assertSame($ids, $requests->pluck('payload.tracking_id')->all());
+        $this->assertSame(3000, $customer->refresh()->wallet_balance);
+        $this->assertDatabaseCount('wallet_transactions', 2);
+    }
+
+    public function test_ipe_clearing_batch_creates_no_requests_if_wallet_cannot_cover_it(): void
+    {
+        $customer = User::factory()->create(['wallet_balance' => 1500]);
+        $this->actingAs($customer);
+        ServicePrice::factory()->create(['service' => 'ipe-clearing', 'method' => 'tracking', 'amount' => 1000]);
+
+        $this->from(route('ipe.clearing'))->post(route('ipe.clearing.submit'), [
+            'trackingId' => "ABC123DEF456GH7\nXYZ987UVW654RST",
+            'requestKey' => (string) Str::uuid(),
+        ])->assertRedirectToRoute('ipe.clearing')->assertSessionHasErrors('serviceAvailability');
+
+        $this->assertSame(1500, $customer->refresh()->wallet_balance);
+        $this->assertDatabaseCount('service_requests', 0);
+        $this->assertDatabaseCount('wallet_transactions', 0);
     }
 
     public function test_instant_ipe_bulk_posts_queue_work_and_show_the_batch(): void

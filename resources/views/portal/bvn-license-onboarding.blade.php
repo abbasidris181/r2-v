@@ -1,22 +1,13 @@
 <div class="mx-auto max-w-4xl">
     <x-service-availability :available="$canSubmit">
         @include('portal.service-unavailable')
-        <a href="{{ route('dashboard') }}" class="mb-6 inline-flex text-sm font-medium text-slate-500 hover:text-indigo-600">Back to dashboard</a>
-        <div class="page-banner mb-7 flex items-center gap-4">
-            <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl">
-                @include('portal.service-icon', ['serviceId' => 'bvn-license-onboarding', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-            </span>
-            <div>
-                <p class="mb-1 text-xs font-semibold uppercase tracking-widest">BVN services</p>
-                <h1>BVN license onboarding</h1>
-                <p class="mt-2 text-sm text-slate-500">Android BVN enrollment user requirements</p>
-            </div>
-        </div>
+        <x-service-heading service-id="bvn-license-onboarding">BVN license onboarding</x-service-heading>
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             @include('portal.service-price', ['price' => $price])
             <form method="POST" action="{{ route('bvn.onboarding.submit') }}" class="flex flex-col gap-6 p-6 sm:p-8">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}"><noscript><button type="submit" class="button button-secondary" name="_configure" value="1" formnovalidate>Update form</button></noscript>
                 <div>
                     <h2>Agent details</h2>
+                    <p class="mt-2 text-sm text-slate-500">Android BVN enrollment user requirements</p>
                     <p class="mt-2 text-sm text-slate-500">Complete all fields. Your region is filled automatically when you select a state.</p>
                 </div>
                 <div class="grid gap-5 sm:grid-cols-2">

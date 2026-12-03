@@ -26,7 +26,7 @@
                         <option value="bvn" @selected(old('idType') === 'bvn')>BVN</option>
                     </select>
                     <label for="billstack-id-number" class="field-label">11-digit ID number</label>
-                    <input id="billstack-id-number" name="idNumber" class="field-input" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" autocomplete="off" required>
+                    <input id="billstack-id-number" name="idNumber" placeholder="Enter your 11-digit NIN or BVN" class="field-input" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" autocomplete="off" required>
                 @endif
                 <button type="submit" class="button button-primary">{{ $account?->generation_attempted ? 'Check or create' : 'Create' }} {{ $label }} account</button>
             </form>

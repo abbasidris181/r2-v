@@ -8,8 +8,8 @@
         <form method="POST" action="{{ route('login.store') }}" class="account-form">
             @csrf
 
-            <x-form-field name="email" label="Email address" type="email" autocomplete="email" maxlength="254" />
-            <x-form-field name="password" label="Password" type="password" autocomplete="current-password" maxlength="72" />
+            <x-form-field name="email" placeholder="name@example.com" label="Email address" type="email" autocomplete="email" maxlength="254" />
+            <x-form-field name="password" placeholder="Enter your password" label="Password" type="password" autocomplete="current-password" maxlength="72" />
 
             <button class="button button-primary w-full" type="submit">Sign in</button>
         </form>

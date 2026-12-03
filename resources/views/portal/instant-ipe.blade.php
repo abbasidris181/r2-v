@@ -1,19 +1,7 @@
 <div class="mx-auto max-w-6xl">
     <x-service-availability :available="$canSubmit">
     @include('portal.service-unavailable')
-    <a href="{{ route('dashboard') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-indigo-600">
-        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Back to dashboard
-    </a>
-    <div class="page-banner mb-7 flex items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
-            @include('portal.service-icon', ['serviceId' => 'instant-ipe', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-        </span>
-        <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-indigo-600">IPE services</p>
-            <h1>Instant IPE</h1>
-        </div>
-    </div>
+    <x-service-heading service-id="instant-ipe">Instant IPE</x-service-heading>
     <section aria-labelledby="instant-ipe-heading" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
         <div class="border-b border-slate-100 px-6 py-5 sm:px-8">
             <h2 id="instant-ipe-heading">Request details</h2>
@@ -35,7 +23,7 @@
                 @if ($mode === 'bulk')
                     <textarea id="instant-ipe-tracking" name="trackingInput" data-tracking="{{ $mode }}" rows="8" required spellcheck="false" autocomplete="off" aria-describedby="instant-ipe-help instant-ipe-errors" @if ($errors->any()) aria-invalid="true" @endif placeholder="ABC123DEF456GH7&#10;XYZ987UVW654ST3" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-y font-mono">{{ $trackingInput }}</textarea>
                 @else
-                    <input id="instant-ipe-tracking" name="trackingInput" data-tracking="{{ $mode }}" value="{{ $trackingInput }}" type="text" required minlength="15" maxlength="15" pattern="[A-Za-z0-9]{15}" spellcheck="false" autocomplete="off" aria-describedby="instant-ipe-help instant-ipe-errors" @if ($errors->any()) aria-invalid="true" @endif placeholder="Enter your 15-character tracking ID" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono">
+                    <input id="instant-ipe-tracking" name="trackingInput" data-tracking="{{ $mode }}" value="{{ $trackingInput }}" type="text" required minlength="15" maxlength="15" pattern="[A-Za-z0-9]{15}" spellcheck="false" autocomplete="off" aria-describedby="instant-ipe-help instant-ipe-errors" @if ($errors->any()) aria-invalid="true" @endif placeholder="e.g. ABC123DEF456GH7" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono">
                 @endif
                 <p id="instant-ipe-help" class="mt-2 text-xs leading-5 text-slate-400">Each tracking ID must contain 15 letters or digits. IDs are formatted to uppercase. In bulk mode, paste or type IDs separated by new lines, spaces, commas, or semicolons. Two or more IDs receive an 8-digit batch ID.</p>
                 @if ($errors->any())

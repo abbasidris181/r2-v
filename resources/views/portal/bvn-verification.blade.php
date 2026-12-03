@@ -1,19 +1,7 @@
 <div class="mx-auto max-w-4xl">
     <x-service-availability :available="$canSubmit">
     @include('portal.service-unavailable')
-    <a href="{{ route('dashboard') }}" class="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-indigo-600">
-        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Back to dashboard
-    </a>
-    <div class="page-banner mb-7 flex items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
-            @include('portal.service-icon', ['serviceId' => 'bvn-verification', 'iconClass' => 'size-5', 'imageClass' => 'size-12'])
-        </span>
-        <div>
-            <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-indigo-600">BVN services</p>
-            <h1>BVN verification{{ $version === 'v2' ? ' 2' : '' }}</h1>
-        </div>
-    </div>
+    <x-service-heading service-id="bvn-verification">BVN verification{{ $version === 'v2' ? ' 2' : '' }}</x-service-heading>
     <section aria-labelledby="bvn-form-heading" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
         <div class="border-b border-slate-100 px-6 py-5 sm:px-8">
             <h2 id="bvn-form-heading">Verification details</h2>

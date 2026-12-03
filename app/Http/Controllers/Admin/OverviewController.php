@@ -52,7 +52,12 @@ class OverviewController extends ServicePageController
             'pricedCount' => $show && Gate::allows('prices.view') ? ServicePrice::query()->whereNotNull('amount')->count() : 0,
             'priceCount' => array_sum(array_map(fn (array $service): int => count($service['methods']), ServiceCatalog::all())),
             'recentUsers' => $show && Gate::allows('users.view') ? User::query()->select($columns)->latest('id')->limit(5)->get() : collect(),
-            'recentActivity' => $show && Gate::allows('users.activity') ? AdminAudit::query()->select(['id', 'actor_id', 'user_id', 'event', 'created_at'])->with(['actor:id,name', 'user:id,name'])->latest('id')->limit(10)->get() : collect(),
+            'recentActivity' => $show && Gate::allows('users.activity') ? AdminAudit::query()
+                ->where('event', 'settings.updated')
+                ->with('actor:id,name')
+                ->latest('id')
+                ->limit(10)
+                ->get(['id', 'actor_id', 'created_at']) : collect(),
         ]);
     }
 }

@@ -14,14 +14,22 @@
         <section x-data="window.serviceRequestCopy()" class="overflow-hidden rounded-3xl border border-slate-200 bg-white">
             <div class="flex flex-col gap-3 border-b border-slate-200 p-5">
                 <p class="text-sm font-semibold">Copy user inputs</p>
-                <p class="text-xs text-slate-500">Tick request rows on this page to copy all their submitted inputs automatically. Copied inputs are uppercase, with a blank line between requests.</p>
+                <p class="text-xs text-slate-500">Tick request rows to copy their submitted values, with a blank line between requests.</p>
                 <div class="flex flex-wrap items-center gap-3">
-                    <button type="button" disabled x-bind:disabled="selectedRows.length === 0" x-on:click="copySelected()" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Copy selected rows</button>
+                    <button type="button" disabled x-bind:disabled="selectedRows.length === 0" x-on:click="copySelected()" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Copy selected inputs</button>
                     <button type="button" x-on:click="selectAll()" class="text-xs font-medium text-indigo-600 hover:underline">Select all rows</button>
                     <button type="button" x-on:click="clearSelection()" class="text-xs font-medium text-slate-500 hover:underline">Clear selection</button>
                     <span x-cloak x-show="selectedRows.length" x-text="selectedRows.length + ' selected'" class="text-xs text-slate-500"></span>
                 </div>
                 <p x-cloak x-show="copyStatus" x-text="copyStatus" role="status" aria-live="polite" class="text-sm font-medium"></p>
+                <aside class="feedback-toast" data-copy-toast hidden x-bind:hidden="!copySucceeded">
+                    <span class="feedback-icon" aria-hidden="true">✓</span>
+                    <div role="status">
+                        <strong>Copied</strong>
+                        <p>Selected request inputs copied to the clipboard.</p>
+                    </div>
+                    <button type="button" x-on:click="copySucceeded = false" aria-label="Dismiss message">×</button>
+                </aside>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-7xl text-left text-sm">
@@ -49,15 +57,9 @@
                             <tr data-copy-row="{{ $request->id }}" class="align-top">
                                 <td class="px-5 py-4">
                                     <input data-select-row type="checkbox" value="{{ $request->id }}" x-model="selectedRows" x-on:change="$nextTick(() => copySelected())" aria-label="Select request {{ $request->reference }} to copy all inputs" class="size-4 rounded accent-indigo-600">
-                                    @if ($request->service === 'bvn-modification')
-                                        <span hidden data-copy-field="kind" data-copy-label="Kind" data-copy-value="{{ $request->methodLabel() }}"></span>
-                                    @endif
-                                    @foreach ($request->inputDetails() as $label => $value)
-                                        <span hidden data-copy-field="{{ $loop->index }}" data-copy-label="{{ $label }}" data-copy-value="{{ $value }}"></span>
+                                    @foreach ($request->inputDetails() as $value)
+                                        <span hidden data-copy-value="{{ $value }}"></span>
                                     @endforeach
-                                    @if ($request->screenshot_path)
-                                        <span hidden data-copy-field="attachment" data-copy-preserve-case="true" data-copy-label="{{ $request->service === 'nin-modification' ? 'Clear photo' : 'Screenshot proof' }}" data-copy-value="{{ route('service-requests.proof', $request) }}"></span>
-                                    @endif
                                 </td>
                                 <td class="px-5 py-4 font-mono">{{ $request->reference }}</td>
                                 <td class="px-5 py-4"><p class="font-semibold">{{ $request->user->name }}</p><p class="mt-1 text-xs text-slate-500">{{ $request->user->email }}</p></td>

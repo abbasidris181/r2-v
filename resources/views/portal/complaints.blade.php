@@ -1,8 +1,5 @@
 <div class="mx-auto max-w-4xl">
-    <div class="page-banner mb-7">
-        <p class="mb-1 text-xs font-semibold uppercase tracking-widest">Support</p>
-        <h1>Complains</h1>
-    </div>
+    <x-service-heading service-id="complaints">Complains</x-service-heading>
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <form method="POST" action="{{ route('complaints.submit') }}" class="flex flex-col gap-6">@csrf<input type="hidden" name="requestKey" value="{{ $requestKey }}">
             <fieldset>
