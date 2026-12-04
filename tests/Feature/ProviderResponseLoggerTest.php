@@ -39,4 +39,26 @@ class ProviderResponseLoggerTest extends TestCase
             File::deleteDirectory($directory);
         }
     }
+
+    public function test_billstack_events_share_one_file_and_response_is_written_as_plain_text(): void
+    {
+        $directory = storage_path('framework/testing/provider-log-'.Str::uuid());
+        config(['logging.provider_path' => $directory]);
+        $body = "{\n  \"status\": true, \"url\": \"https://example.test/receipt\", \"nuban\": \"0123456789\"\n}";
+
+        try {
+            $this->travelTo(now('Africa/Lagos')->setTime(23, 59));
+            ProviderResponseLogger::event('billstack', 'Payment notification received.');
+            $this->travel(2)->minutes();
+            ProviderResponseLogger::response('billstack', new Response(new HttpResponse(200, [], $body)));
+
+            $log = file_get_contents($directory.'/billstack.log');
+
+            $this->assertCount(1, File::files($directory));
+            $this->assertStringContainsString('Payment notification received.', $log);
+            $this->assertStringContainsString(str_replace('0123456789', '[REDACTED]', $body), $log);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
 }

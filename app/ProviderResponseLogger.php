@@ -5,6 +5,7 @@ namespace App;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 use Monolog\Formatter\JsonFormatter;
+use Monolog\Formatter\LineFormatter;
 use Throwable;
 
 class ProviderResponseLogger
@@ -39,9 +40,14 @@ class ProviderResponseLogger
             );
         }
 
-        self::write($service, 'info', 'Provider response received.', [
-            ...$context, 'http_status' => $response->status(), 'response_body' => $body,
-        ]);
+        $context['http_status'] = $response->status();
+        if ($service === 'billstack') {
+            self::write($service, 'info', "Provider response received.\n".$body, $context);
+
+            return;
+        }
+
+        self::write($service, 'info', 'Provider response received.', [...$context, 'response_body' => $body]);
     }
 
     /** @param array<string, int|string|null> $context */
@@ -62,12 +68,18 @@ class ProviderResponseLogger
         try {
             $date = now('Africa/Lagos')->toDateString();
             $safeName = preg_replace('/[^a-z0-9-]/', '-', strtolower($service));
+            $billstack = $service === 'billstack';
+            $filename = $billstack ? 'billstack.log' : "{$safeName}-{$date}.log";
             Log::build([
                 'driver' => 'single',
-                'path' => config('logging.provider_path')."/{$safeName}-{$date}.log",
+                'path' => config('logging.provider_path').'/'.$filename,
                 'permission' => 0600,
                 'locking' => true,
-                'formatter' => JsonFormatter::class,
+                'formatter' => $billstack ? LineFormatter::class : JsonFormatter::class,
+                'formatter_with' => $billstack ? [
+                    'format' => "[%datetime%] %level_name% %context% %message%\n",
+                    'allowInlineLineBreaks' => true,
+                ] : [],
             ])->log($level, $message, ['service' => $service, ...$context]);
         } catch (Throwable) {
             error_log('Provider response log could not be written.');
