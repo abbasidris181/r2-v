@@ -27,7 +27,7 @@ class BillstackFundingTest extends TestCase
     #[TestWith(['PALMPAY'])]
     public function test_reservation_is_bank_specific_and_repeated_submission_reuses_the_account(string $bank): void
     {
-        $user = User::factory()->create(['phone' => '+2348012345678']);
+        $user = User::factory()->create(['phone' => '+2348012345678', 'nin' => '01234567890']);
         $this->actingAs($user);
         Http::fake(['https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::response([
             'status' => true, 'data' => ['reference' => 'provider-ref', 'account' => [
@@ -36,8 +36,8 @@ class BillstackFundingTest extends TestCase
         ])]);
         $identity = $bank === 'PALMPAY' ? ['idType' => 'nin', 'idNumber' => '01234567890'] : [];
 
-        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
-        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', $bank))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', $bank))->assertRedirect()->assertSessionHasNoErrors();
         $account = BillstackAccount::sole();
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer test-billstack-secret')
@@ -51,16 +51,41 @@ class BillstackFundingTest extends TestCase
 
     public function test_palmpay_reservation_error_is_displayed_after_redirect(): void
     {
-        $user = User::factory()->create(['phone' => '+2348012345678']);
+        $user = User::factory()->create(['phone' => '+2348012345678', 'nin' => '01234567890']);
         Http::fake(['https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::response([
             'status' => false,
         ], 422)]);
 
         $dashboard = route('dashboard', ['funding' => 1]);
         $this->actingAs($user)->from($dashboard)->followingRedirects()
-            ->post(route('wallet.billstack.reserve', 'PALMPAY'), ['idType' => 'nin', 'idNumber' => '01234567890'])
+            ->post(route('wallet.billstack.reserve', 'PALMPAY'))
             ->assertOk()->assertSee('BillStack could not reserve the account. Check your details and try again.');
         Http::assertSentCount(1);
+    }
+
+    public function test_palmpay_retry_uses_signup_nin_after_provider_reports_account_not_found(): void
+    {
+        $user = User::factory()->create(['phone' => '+2348012345678', 'nin' => '01234567890']);
+        BillstackAccount::create([
+            'user_id' => $user->id, 'bank' => 'PALMPAY', 'reference' => 'merchant-ref', 'generation_attempted' => true,
+        ]);
+        Http::fake([
+            'https://billstack.example.test/v2/thirdparty/getVirtualAccount/' => Http::response(['status' => false, 'message' => 'Account not found']),
+            'https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::response([
+                'status' => true, 'data' => ['reference' => 'provider-ref', 'account' => [
+                    ['bank_id' => 'PALMPAY', 'account_number' => '0123456789', 'account_name' => $user->name],
+                ]],
+            ]),
+        ]);
+
+        $this->actingAs($user)->post(route('wallet.billstack.reserve', 'PALMPAY'), [
+            'idType' => 'bvn', 'idNumber' => '99999999999',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/generateVirtualAccount/')
+            && $request['idType'] === 'nin' && $request['idNumber'] === '01234567890');
+        $this->assertSame('0123456789', BillstackAccount::sole()->account_number);
     }
 
     public function test_signed_webhook_verifies_the_settled_payment_and_credits_once(): void
@@ -86,6 +111,30 @@ class BillstackFundingTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->data() === ['session_id' => 'interbank-ref']);
         $this->assertSame(501000, $owner->fresh()->wallet_balance);
         $this->assertSame(500000, WalletTransaction::sole()->amount);
+        $this->assertDatabaseCount('billstack_payments', 1);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_paid_inward_payment_credits_the_matching_wallet_once(bool $accountNumberSaved): void
+    {
+        $owner = User::factory()->create(['wallet_balance' => 0]);
+        BillstackAccount::create([
+            'user_id' => $owner->id, 'bank' => '9PSB', 'reference' => 'merchant-ref',
+            'provider_reference' => 'provider-ref', 'account_number' => $accountNumberSaved ? '0123456789' : null,
+        ]);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/getTransaction/' => Http::response([
+            'status' => true, 'data' => [
+                'reference' => 'provider-ref', 'session_id' => 'interbank-ref', 'transaction_ref' => 'interbank-ref',
+                'status' => 'PAID', 'is_settled' => false, 'method' => 'INWARD',
+                'bank' => '9PSB', 'nuban' => '0123456789', 'amount' => 5000, 'email' => $owner->email,
+            ],
+        ])]);
+
+        $this->deliver()->assertOk();
+        $this->deliver()->assertOk();
+        Http::assertSentCount(1);
+        $this->assertSame(500000, $owner->fresh()->wallet_balance);
         $this->assertDatabaseCount('billstack_payments', 1);
     }
 

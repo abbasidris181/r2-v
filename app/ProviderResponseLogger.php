@@ -10,44 +10,45 @@ use Throwable;
 
 class ProviderResponseLogger
 {
-    /**
-     * @param  array<string, int|string|null>  $context
-     * @param  list<string|null>  $credentials
-     */
-    public static function response(string $service, Response $response, array $context = [], array $credentials = []): void
+    /** @param array<string, int|string|null> $context */
+    public static function response(string $service, Response $response, array $context = []): void
     {
-        $body = $response->body();
-        foreach ([config('services.verify.token'), ...$credentials] as $credential) {
-            if (! is_string($credential) || $credential === '') {
-                continue;
-            }
-
-            $json = json_encode($credential, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);
-            $body = str_replace([substr($json, 1, -1), $credential], '[REDACTED]', $body);
-        }
-
-        $body = preg_replace(
-            '/("(?:access[_-]?token|refresh[_-]?token|token|api[_-]?key|secret[_-]?key|client[_-]?secret|webhook[_-]?secret|password|authorization)"\s*:\s*)"(?:[^"\\\\]|\\\\.)*"/i',
-            '$1"[REDACTED]"',
-            $body,
-        );
-
-        if ($service === 'billstack') {
-            $body = preg_replace(
-                '/("(?:id_?number|nin|bvn|nuban|account_?number|account_?name|first_?name|last_?name|phone(?:_?number)?|email|customer)"\s*:\s*)(?:"(?:[^"\\\\]|\\\\.)*"|[0-9]+)/i',
-                '$1"[REDACTED]"',
-                $body,
-            );
-        }
-
         $context['http_status'] = $response->status();
         if ($service === 'billstack') {
-            self::write($service, 'info', "Provider response received.\n".$body, $context);
+            self::billstackPayload('Provider response received.', $response->body(), $context);
 
             return;
         }
 
-        self::write($service, 'info', 'Provider response received.', [...$context, 'response_body' => $body]);
+        self::write($service, 'info', 'Provider response received.', [
+            ...$context, 'response_body' => self::redactCredentials($response->body()),
+        ]);
+    }
+
+    /** @param array<string, int|string|null> $context */
+    public static function billstackPayload(string $message, string $body, array $context = []): void
+    {
+        $decoded = json_decode($body, flags: JSON_BIGINT_AS_STRING);
+        if (json_last_error() === JSON_ERROR_NONE) {
+            $body = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        }
+
+        self::write('billstack', 'info', $message."\n".$body, $context);
+    }
+
+    private static function redactCredentials(string $body): string
+    {
+        $token = config('services.verify.token');
+        if (is_string($token) && $token !== '') {
+            $json = json_encode($token, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);
+            $body = str_replace([substr($json, 1, -1), $token], '[REDACTED]', $body);
+        }
+
+        return preg_replace(
+            '/("(?:access[_-]?token|refresh[_-]?token|token|api[_-]?key|secret[_-]?key|client[_-]?secret|webhook[_-]?secret|password|authorization)"\s*:\s*)"(?:[^"\\\\]|\\\\.)*"/i',
+            '$1"[REDACTED]"',
+            $body,
+        );
     }
 
     /** @param array<string, int|string|null> $context */

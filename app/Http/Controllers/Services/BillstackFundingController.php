@@ -17,11 +17,7 @@ class BillstackFundingController extends Controller
         ProviderResponseLogger::event('billstack', 'Virtual account requested.', $context);
 
         try {
-            $input = $request->validate([
-                'idType' => ['nullable', 'string'],
-                'idNumber' => ['nullable', 'string'],
-            ]);
-            $account = $funding->reserve($request->user(), $bank, $input['idType'] ?? null, $input['idNumber'] ?? null);
+            $account = $funding->reserve($request->user(), $bank);
         } catch (ValidationException $exception) {
             ProviderResponseLogger::event('billstack', 'Virtual account request could not be completed.', [
                 ...$context, 'error_fields' => implode(',', array_keys($exception->errors())),

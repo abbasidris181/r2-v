@@ -16,13 +16,13 @@ class BillstackFundingService
 {
     public function __construct(private BillstackClient $client) {}
 
-    public function reserve(User $user, string $bank, ?string $idType, ?string $idNumber): BillstackAccount
+    public function reserve(User $user, string $bank): BillstackAccount
     {
         abort_unless($user->fresh()?->is_active, 403);
         abort_unless(isset(BillstackAccount::BANKS[$bank]), 404);
         abort_unless($this->client->available(), 503, 'BillStack is unavailable.');
 
-        $reserved = Cache::lock("billstack:reserve:{$user->id}:{$bank}", 60)->get(function () use ($user, $bank, $idType, $idNumber): BillstackAccount {
+        $reserved = Cache::lock("billstack:reserve:{$user->id}:{$bank}", 60)->get(function () use ($user, $bank): BillstackAccount {
             $account = BillstackAccount::firstOrCreate(
                 ['user_id' => $user->id, 'bank' => $bank],
                 ['reference' => 'r2-'.Str::ulid()],
@@ -36,7 +36,9 @@ class BillstackFundingService
                     if ($lookup->successful() && $lookup->json('status') === true) {
                         return $this->saveAccount($account, $lookup->json('data'));
                     }
-                    if ($lookup->status() !== 404) {
+                    $notFound = $lookup->status() === 404 || ($lookup->successful()
+                        && $lookup->json('status') === false && $lookup->json('message') === 'Account not found');
+                    if (! $notFound) {
                         throw ValidationException::withMessages(['funding' => 'Account status could not be confirmed. Try again shortly.']);
                     }
                 }
@@ -57,10 +59,11 @@ class BillstackFundingService
                     'lastName' => ['required', 'string', 'max:100'],
                 ], [], ['phone' => 'profile phone number', 'lastName' => 'profile surname'])->validate();
                 if ($bank === 'PALMPAY') {
-                    $payload += Validator::make(compact('idType', 'idNumber'), [
-                        'idType' => ['required', 'in:nin,bvn'],
-                        'idNumber' => ['required', 'string', 'regex:/\A[0-9]{11}\z/'],
-                    ], [], ['idNumber' => 'NIN or BVN'])->validate();
+                    if (! is_string($user->nin) || preg_match('/\A[0-9]{11}\z/', $user->nin) !== 1) {
+                        throw ValidationException::withMessages(['funding' => 'A valid signup NIN is required to create a PalmPay account. Contact support to update your profile.']);
+                    }
+
+                    $payload += ['idType' => 'nin', 'idNumber' => $user->nin];
                 }
                 $account->update(['generation_attempted' => true]);
                 $response = $this->client->post('generateVirtualAccount', $payload + ['reference' => $account->reference, 'bank' => $bank]);
@@ -122,7 +125,7 @@ class BillstackFundingService
             && is_string($reference) && $reference !== '' && strlen($reference) <= 128
             && is_string($number) && preg_match('/\A[0-9]{10}\z/', $number) && $amount !== null, 422);
 
-        ProviderResponseLogger::event('billstack', 'Payment notification received.', ['session_id' => $session, 'amount_minor' => $amount]);
+        ProviderResponseLogger::event('billstack', 'Payment notification received.', ['session_id' => $session, 'amount_naira' => Money::decimal($amount)]);
 
         if (DB::table('billstack_payments')->where('session_id', $session)->exists()) {
             ProviderResponseLogger::event('billstack', 'Payment already credited.', ['session_id' => $session]);
@@ -136,16 +139,27 @@ class BillstackFundingService
         }
         $verified = $response->json('data');
         abort_unless($response->successful() && $response->json('status') === true && is_array($verified)
-            && ($verified['status'] ?? null) === 'SUCCESS' && ($verified['is_settled'] ?? null) === true, 503, 'Payment is awaiting confirmation.');
+            && (($verified['status'] ?? null) === 'PAID' && ($verified['method'] ?? null) === 'INWARD'
+                || ($verified['status'] ?? null) === 'SUCCESS' && ($verified['is_settled'] ?? null) === true),
+            503, 'Payment is awaiting confirmation.');
         $bank = $verified['bank'] ?? null;
         abort_unless(is_string($bank) && isset(BillstackAccount::BANKS[$bank])
             && ($verified['session_id'] ?? $verified['transaction_ref'] ?? null) === $session
             && (! isset($verified['transaction_ref']) || $verified['transaction_ref'] === $session)
             && ($verified['nuban'] ?? null) === $number
-            && ($verified['method'] ?? null) === 'TRANSFER'
+            && in_array($verified['method'] ?? null, ['TRANSFER', 'INWARD'], true)
             && $this->amount($verified['amount'] ?? null) === $amount, 422);
 
         $account = BillstackAccount::query()->where('bank', $bank)->where('account_number', $number)->first();
+        if ($account === null) {
+            $email = $verified['email'] ?? $verified['customer'] ?? null;
+            $ownerId = is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)
+                ? User::query()->where('email', $email)->value('id') : null;
+            if ($ownerId !== null) {
+                $account = BillstackAccount::query()->where('user_id', $ownerId)->where('bank', $bank)
+                    ->whereNull('account_number')->first();
+            }
+        }
         abort_if($account === null, 503, 'The virtual account is awaiting confirmation.');
         $references = array_filter([$account->reference, $account->provider_reference]);
         abort_unless(in_array($reference, $references, true)
@@ -177,7 +191,7 @@ class BillstackFundingService
         }, 3);
 
         ProviderResponseLogger::event('billstack', $credit ? 'Wallet credited.' : 'Payment already credited.', [
-            'session_id' => $session, 'amount_minor' => $amount, 'bank' => $bank, 'wallet_reference' => $credit?->reference,
+            'session_id' => $session, 'amount_naira' => Money::decimal($amount), 'bank' => $bank, 'wallet_reference' => $credit?->reference,
         ]);
     }
 

@@ -48,15 +48,18 @@ class ProviderResponseLoggerTest extends TestCase
 
         try {
             $this->travelTo(now('Africa/Lagos')->setTime(23, 59));
-            ProviderResponseLogger::event('billstack', 'Payment notification received.');
+            ProviderResponseLogger::billstackPayload('Payment webhook received.', '{"event":"PAYMENT_NOTIFICATION","data":{"payer":{"account_number":"1234567890"}}}');
             $this->travel(2)->minutes();
             ProviderResponseLogger::response('billstack', new Response(new HttpResponse(200, [], $body)));
 
             $log = file_get_contents($directory.'/billstack.log');
 
             $this->assertCount(1, File::files($directory));
-            $this->assertStringContainsString('Payment notification received.', $log);
-            $this->assertStringContainsString(str_replace('0123456789', '[REDACTED]', $body), $log);
+            $this->assertStringContainsString("Payment webhook received.\n{\n    \"event\": \"PAYMENT_NOTIFICATION\"", $log);
+            $this->assertStringContainsString('https://example.test/receipt', $log);
+            $this->assertStringContainsString('"nuban": "0123456789"', $log);
+            $this->assertStringContainsString('"account_number": "1234567890"', $log);
+            $this->assertStringNotContainsString('[REDACTED]', $log);
         } finally {
             File::deleteDirectory($directory);
         }

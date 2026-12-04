@@ -39,6 +39,8 @@ class BillstackWebhookController extends Controller
             $data = $event['data'] ?? null;
             abort_unless(is_array($data) && is_string($data['type'] ?? null), 400);
             if ($data['type'] === 'RESERVED_ACCOUNT_TRANSACTION') {
+                ProviderResponseLogger::billstackPayload('Payment webhook received.', $body);
+
                 try {
                     $funding->credit($data);
                 } catch (HttpExceptionInterface $exception) {

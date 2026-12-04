@@ -37,7 +37,7 @@ class BillstackClient
             throw $exception;
         }
 
-        ProviderResponseLogger::response('billstack', $response, $context, [$this->secret(), $data['idNumber'] ?? null, $data['phone'] ?? null, $data['email'] ?? null]);
+        ProviderResponseLogger::response('billstack', $response, $context);
 
         return $response;
     }
