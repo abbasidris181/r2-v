@@ -37,8 +37,8 @@ class BillstackFundingTest extends TestCase
         ])]);
         $identity = $bank === 'PALMPAY' ? ['idType' => 'nin', 'idNumber' => '01234567890'] : [];
 
-        $this->post(route('wallet.billstack.reserve', $bank))->assertRedirect()->assertSessionHasNoErrors();
-        $this->post(route('wallet.billstack.reserve', $bank))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', $bank), $identity)->assertRedirect()->assertSessionHasNoErrors();
         $account = BillstackAccount::sole();
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer test-billstack-secret')
@@ -62,7 +62,7 @@ class BillstackFundingTest extends TestCase
 
         $dashboard = route('dashboard', ['funding' => 1]);
         $this->actingAs($user)->from($dashboard)->followingRedirects()
-            ->post(route('wallet.billstack.reserve', 'PALMPAY'))
+            ->post(route('wallet.billstack.reserve', 'PALMPAY'), ['idType' => 'nin', 'idNumber' => '01234567890'])
             ->assertOk()->assertSee('BillStack could not reserve the account. Check your details and try again.');
         Http::assertSentCount(1);
     }
@@ -78,17 +78,17 @@ class BillstackFundingTest extends TestCase
 
         $dashboard = route('dashboard', ['funding' => 1]);
         $this->actingAs($user)->from($dashboard)->followingRedirects()
-            ->post(route('wallet.billstack.reserve', 'PALMPAY'))
-            ->assertOk()->assertSee('PalmPay could not verify the NIN saved at signup.');
+            ->post(route('wallet.billstack.reserve', 'PALMPAY'), ['idType' => 'nin', 'idNumber' => '01234567890'])
+            ->assertOk()->assertSee('PalmPay could not verify the supplied NIN or BVN.');
         $account = BillstackAccount::sole();
         $this->assertFalse($account->generation_attempted);
 
-        $this->post(route('wallet.billstack.reserve', 'PALMPAY'))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallet.billstack.reserve', 'PALMPAY'), ['idType' => 'nin', 'idNumber' => '01234567890'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('0123456789', $account->refresh()->account_number);
         Http::assertSentCount(2);
     }
 
-    public function test_palmpay_retry_uses_signup_nin_after_provider_reports_account_not_found(): void
+    public function test_palmpay_retry_uses_selected_bvn_after_provider_reports_account_not_found(): void
     {
         $user = User::factory()->create(['phone' => '+2348012345678', 'nin' => '01234567890']);
         BillstackAccount::create([
@@ -109,7 +109,7 @@ class BillstackFundingTest extends TestCase
 
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/generateVirtualAccount/')
-            && $request['idType'] === 'nin' && $request['idNumber'] === '01234567890');
+            && $request['idType'] === 'bvn' && $request['idNumber'] === '99999999999');
         $this->assertSame('0123456789', BillstackAccount::sole()->account_number);
     }
 

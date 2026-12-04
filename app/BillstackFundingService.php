@@ -17,13 +17,13 @@ class BillstackFundingService
 {
     public function __construct(private BillstackClient $client) {}
 
-    public function reserve(User $user, string $bank): BillstackAccount
+    public function reserve(User $user, string $bank, array $identity): BillstackAccount
     {
         abort_unless($user->fresh()?->is_active, 403);
         abort_unless(isset(BillstackAccount::BANKS[$bank]), 404);
         abort_unless($this->client->available(), 503, 'BillStack is unavailable.');
 
-        $reserved = Cache::lock("billstack:reserve:{$user->id}:{$bank}", 60)->get(function () use ($user, $bank): BillstackAccount {
+        $reserved = Cache::lock("billstack:reserve:{$user->id}:{$bank}", 60)->get(function () use ($user, $bank, $identity): BillstackAccount {
             $account = BillstackAccount::firstOrCreate(
                 ['user_id' => $user->id, 'bank' => $bank],
                 ['reference' => 'r2-'.Str::ulid()],
@@ -61,24 +61,24 @@ class BillstackFundingService
                 ], [], ['phone' => 'profile phone number', 'lastName' => 'profile surname'])->validate();
                 $payload = ['reference' => $account->reference] + $profile + ['bank' => $bank];
                 if ($bank === 'PALMPAY') {
-                    if (! is_string($user->nin) || preg_match('/\A[0-9]{11}\z/', $user->nin) !== 1) {
-                        throw ValidationException::withMessages(['funding' => 'A valid signup NIN is required to create a PalmPay account. Contact support to update your profile.']);
-                    }
-
-                    $payload += ['idType' => 'nin', 'idNumber' => $user->nin];
+                    $payload += Validator::make($identity, [
+                        'idType' => ['required', 'string', 'in:nin,bvn'],
+                        'idNumber' => ['required', 'string', 'regex:/\A[0-9]{11}\z/'],
+                    ], ['idNumber.regex' => 'Enter exactly 11 digits for the selected NIN or BVN.'],
+                        ['idType' => 'ID type', 'idNumber' => 'NIN or BVN'])->validate();
                 }
                 $account->update(['generation_attempted' => true]);
                 $response = $this->client->post('generateVirtualAccount', $payload);
                 if (! $response->successful() || $response->json('status') !== true) {
-                    $ninRejected = $bank === 'PALMPAY' && $response->json('status') === false
+                    $identityRejected = $bank === 'PALMPAY' && $response->json('status') === false
                         && is_string($response->json('message'))
                         && strcasecmp(trim($response->json('message')), 'PalmPay: LicenseNumber verification failed') === 0;
-                    if ($ninRejected || in_array($response->status(), [400, 401, 403, 422, 429], true)) {
+                    if ($identityRejected || in_array($response->status(), [400, 401, 403, 422, 429], true)) {
                         $account->update(['generation_attempted' => false]);
                     }
 
-                    throw ValidationException::withMessages(['funding' => $ninRejected
-                        ? 'PalmPay could not verify the NIN saved at signup. Check that your profile name and NIN match your identity record, or contact support.'
+                    throw ValidationException::withMessages(['funding' => $identityRejected
+                        ? 'PalmPay could not verify the supplied NIN or BVN. Check that the number and your profile name match your identity record, or contact support.'
                         : 'BillStack could not reserve the account. Check your details and try again.']);
                 }
 
