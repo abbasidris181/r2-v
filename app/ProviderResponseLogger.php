@@ -31,6 +31,14 @@ class ProviderResponseLogger
             $body,
         );
 
+        if ($service === 'billstack') {
+            $body = preg_replace(
+                '/("(?:id_?number|nin|bvn|nuban|account_?number|account_?name|first_?name|last_?name|phone(?:_?number)?|email|customer)"\s*:\s*)(?:"(?:[^"\\\\]|\\\\.)*"|[0-9]+)/i',
+                '$1"[REDACTED]"',
+                $body,
+            );
+        }
+
         self::write($service, 'info', 'Provider response received.', [
             ...$context, 'http_status' => $response->status(), 'response_body' => $body,
         ]);
@@ -40,6 +48,12 @@ class ProviderResponseLogger
     public static function failure(string $service, Throwable $exception, array $context = []): void
     {
         self::write($service, 'warning', 'Provider request could not complete.', [...$context, 'error_type' => $exception::class]);
+    }
+
+    /** @param array<string, int|string|null> $context */
+    public static function event(string $service, string $message, array $context = []): void
+    {
+        self::write($service, 'info', $message, $context);
     }
 
     /** @param array<string, int|string|null> $context */

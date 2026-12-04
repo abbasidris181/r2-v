@@ -2,10 +2,11 @@
     @if (session('billstack_status'))
         <p role="status" class="text-sm text-emerald-700">{{ session('billstack_status') }}</p>
     @endif
-    @if ($errors->hasAny(['funding', 'idType', 'idNumber', 'phone', 'firstName', 'lastName', 'email']))
+    @php($fundingErrorFields = ['funding', 'idType', 'idNumber', 'phone', 'firstName', 'lastName', 'email'])
+    @if ($errors->hasAny($fundingErrorFields))
         <ul class="field-error" role="alert">
-            @foreach ($errors->get(['funding', 'idType', 'idNumber', 'phone', 'firstName', 'lastName', 'email']) as $messages)
-                @foreach ($messages as $message)
+            @foreach ($fundingErrorFields as $field)
+                @foreach ($errors->get($field) as $message)
                     <li>{{ $message }}</li>
                 @endforeach
             @endforeach

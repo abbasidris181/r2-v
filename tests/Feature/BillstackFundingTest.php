@@ -49,6 +49,20 @@ class BillstackFundingTest extends TestCase
             ->assertDontSee('Wema')->assertDontSee('Monnify')->assertDontSee('Monielinks');
     }
 
+    public function test_palmpay_reservation_error_is_displayed_after_redirect(): void
+    {
+        $user = User::factory()->create(['phone' => '+2348012345678']);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::response([
+            'status' => false,
+        ], 422)]);
+
+        $dashboard = route('dashboard', ['funding' => 1]);
+        $this->actingAs($user)->from($dashboard)->followingRedirects()
+            ->post(route('wallet.billstack.reserve', 'PALMPAY'), ['idType' => 'nin', 'idNumber' => '01234567890'])
+            ->assertOk()->assertSee('BillStack could not reserve the account. Check your details and try again.');
+        Http::assertSentCount(1);
+    }
+
     public function test_signed_webhook_verifies_the_settled_payment_and_credits_once(): void
     {
         $owner = User::factory()->create(['wallet_balance' => 1000]);

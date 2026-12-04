@@ -26,16 +26,18 @@ class BillstackClient
     {
         abort_unless($this->available(), 503, 'BillStack is unavailable.');
 
+        $context = ['operation' => $operation, 'reference' => $data['reference'] ?? $data['session_id'] ?? null];
+
         try {
             $response = Http::asJson()->acceptJson()->withToken($this->secret())
                 ->withoutRedirecting()->connectTimeout(5)->timeout(15)
                 ->post(rtrim(config('services.billstack.url'), '/').'/thirdparty/'.$operation.'/', $data);
         } catch (Throwable $exception) {
-            ProviderResponseLogger::failure('billstack', $exception, ['operation' => $operation]);
+            ProviderResponseLogger::failure('billstack', $exception, $context);
             throw $exception;
         }
 
-        ProviderResponseLogger::response('billstack', $response, ['operation' => $operation], [$this->secret()]);
+        ProviderResponseLogger::response('billstack', $response, $context, [$this->secret(), $data['idNumber'] ?? null, $data['phone'] ?? null, $data['email'] ?? null]);
 
         return $response;
     }

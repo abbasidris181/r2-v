@@ -122,7 +122,11 @@ class BillstackFundingService
             && is_string($reference) && $reference !== '' && strlen($reference) <= 128
             && is_string($number) && preg_match('/\A[0-9]{10}\z/', $number) && $amount !== null, 422);
 
+        ProviderResponseLogger::event('billstack', 'Payment notification received.', ['session_id' => $session, 'amount_minor' => $amount]);
+
         if (DB::table('billstack_payments')->where('session_id', $session)->exists()) {
+            ProviderResponseLogger::event('billstack', 'Payment already credited.', ['session_id' => $session]);
+
             return;
         }
         try {
@@ -147,10 +151,10 @@ class BillstackFundingService
         abort_unless(in_array($reference, $references, true)
             && in_array($verified['reference'] ?? null, $references, true), 422);
 
-        DB::transaction(function () use ($account, $session, $amount): void {
+        $credit = DB::transaction(function () use ($account, $session, $amount): ?WalletTransaction {
             $owner = User::query()->lockForUpdate()->findOrFail($account->user_id);
             if (DB::table('billstack_payments')->where('session_id', $session)->exists()) {
-                return;
+                return null;
             }
             $oldBalance = $owner->wallet_balance;
             abort_if($oldBalance > Money::MAX_MINOR - $amount, 503, 'Wallet balance limit reached.');
@@ -168,7 +172,13 @@ class BillstackFundingService
                 'billstack_account_id' => $account->id, 'session_id' => $session,
                 'wallet_transaction_id' => $credit->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
+
+            return $credit;
         }, 3);
+
+        ProviderResponseLogger::event('billstack', $credit ? 'Wallet credited.' : 'Payment already credited.', [
+            'session_id' => $session, 'amount_minor' => $amount, 'bank' => $bank, 'wallet_reference' => $credit?->reference,
+        ]);
     }
 
     private function amount(mixed $amount): ?int
