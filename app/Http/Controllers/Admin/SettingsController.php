@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\ServicePageController;
 use App\Models\AdminAudit;
 use App\Models\SiteSetting;
+use App\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class SettingsController extends ServicePageController
     public function show(Request $request): View
     {
         $this->initialize();
-        $this->readInput($request->old(), ['siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappUrl', 'loginDisabled', 'registrationDisabled']);
+        $this->readInput($request->old(), ['siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappUrl', 'walletFundingFeePercent', 'loginDisabled', 'registrationDisabled']);
         $this->restoreFeedback($request);
 
         return $this->page($request);
@@ -26,7 +27,7 @@ class SettingsController extends ServicePageController
     public function handleSave(Request $request): RedirectResponse|View
     {
         $this->initialize();
-        $this->readInput($request->all(), ['siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappUrl']);
+        $this->readInput($request->all(), ['siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappUrl', 'walletFundingFeePercent']);
         $this->readCheckboxes($request->all(), ['loginDisabled', 'registrationDisabled']);
         $this->save();
 
@@ -43,6 +44,8 @@ class SettingsController extends ServicePageController
 
     public string $whatsappUrl = '';
 
+    public string $walletFundingFeePercent = '0';
+
     public bool $loginDisabled = false;
 
     public bool $registrationDisabled = false;
@@ -55,6 +58,7 @@ class SettingsController extends ServicePageController
         $this->supportPhone = $settings->get('support_phone') ?? '';
         $this->whatsappNumber = $settings->get('whatsapp_number') ?? '';
         $this->whatsappUrl = $settings->get('whatsapp_url') ?? '';
+        $this->walletFundingFeePercent = $settings->get(SiteSetting::WALLET_FUNDING_FEE_PERCENT) ?? '0';
         $this->loginDisabled = $settings->get('login_disabled') === '1';
         $this->registrationDisabled = $settings->get('registration_disabled') === '1';
     }
@@ -73,6 +77,7 @@ class SettingsController extends ServicePageController
             'supportPhone' => ['nullable', 'string', 'max:30', 'regex:/\A[+0-9 ()-]+\z/'],
             'whatsappUrl' => ['nullable', 'string', 'max:2048', 'url:http,https'],
             'whatsappNumber' => ['nullable', 'string', 'max:25', 'regex:/\A\+?[0-9]{7,15}\z/'],
+            'walletFundingFeePercent' => ['nullable', 'numeric', 'between:0,100', 'regex:'.Money::INPUT_PATTERN],
             'loginDisabled' => ['boolean'],
             'registrationDisabled' => ['boolean'],
         ]);
@@ -82,6 +87,7 @@ class SettingsController extends ServicePageController
                 'site_name' => $this->siteName, 'support_email' => $this->supportEmail,
                 'support_phone' => $this->supportPhone, 'whatsapp_number' => $this->whatsappNumber,
                 'whatsapp_url' => $this->whatsappUrl,
+                SiteSetting::WALLET_FUNDING_FEE_PERCENT => Money::decimal(Money::parse($this->walletFundingFeePercent === '' ? '0' : $this->walletFundingFeePercent)),
                 'login_disabled' => $this->loginDisabled ? '1' : '0',
                 'registration_disabled' => $this->registrationDisabled ? '1' : '0',
             ];

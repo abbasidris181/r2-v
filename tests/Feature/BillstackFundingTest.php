@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BillstackAccount;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,9 +42,12 @@ class BillstackFundingTest extends TestCase
         $account = BillstackAccount::sole();
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer test-billstack-secret')
+            && $request->hasHeader('Content-Type', 'application/json')
             && $request->data() === [
+                'reference' => $account->reference,
                 'email' => $user->email, 'phone' => '08012345678', 'firstName' => $user->first_name, 'lastName' => $user->surname,
-            ] + $identity + ['reference' => $account->reference, 'bank' => $bank]);
+                'bank' => $bank,
+            ] + $identity);
 
         $this->get(route('dashboard', ['funding' => 1]))->assertOk()->assertSee('0123456789')
             ->assertDontSee('Wema')->assertDontSee('Monnify')->assertDontSee('Monielinks');
@@ -61,6 +65,27 @@ class BillstackFundingTest extends TestCase
             ->post(route('wallet.billstack.reserve', 'PALMPAY'))
             ->assertOk()->assertSee('BillStack could not reserve the account. Check your details and try again.');
         Http::assertSentCount(1);
+    }
+
+    public function test_palmpay_identity_rejection_over_http_200_allows_a_new_attempt(): void
+    {
+        $user = User::factory()->create(['phone' => '+2348012345678', 'nin' => '01234567890']);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/generateVirtualAccount/' => Http::sequence()
+            ->push(['status' => false, 'message' => 'PalmPay: LicenseNumber verification failed'])
+            ->push(['status' => true, 'data' => ['reference' => 'provider-ref', 'account' => [
+                ['bank_id' => 'PALMPAY', 'account_number' => '0123456789', 'account_name' => $user->name],
+            ]]])]);
+
+        $dashboard = route('dashboard', ['funding' => 1]);
+        $this->actingAs($user)->from($dashboard)->followingRedirects()
+            ->post(route('wallet.billstack.reserve', 'PALMPAY'))
+            ->assertOk()->assertSee('PalmPay could not verify the NIN saved at signup.');
+        $account = BillstackAccount::sole();
+        $this->assertFalse($account->generation_attempted);
+
+        $this->post(route('wallet.billstack.reserve', 'PALMPAY'))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('0123456789', $account->refresh()->account_number);
+        Http::assertSentCount(2);
     }
 
     public function test_palmpay_retry_uses_signup_nin_after_provider_reports_account_not_found(): void
@@ -136,6 +161,37 @@ class BillstackFundingTest extends TestCase
         Http::assertSentCount(1);
         $this->assertSame(500000, $owner->fresh()->wallet_balance);
         $this->assertDatabaseCount('billstack_payments', 1);
+    }
+
+    public function test_admin_funding_fee_is_deducted_once_from_the_deposit(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        $this->actingAs($admin)->post(route('admin.settings.save'), ['walletFundingFeePercent' => '2.50'])
+            ->assertRedirectToRoute('admin.settings')->assertSessionHasNoErrors();
+        $this->post(route('admin.settings.save'), ['walletFundingFeePercent' => '101'])
+            ->assertSessionHasErrors('walletFundingFeePercent');
+        $this->assertSame('2.50', SiteSetting::walletFundingFeePercent());
+
+        $owner = User::factory()->create(['wallet_balance' => 0]);
+        BillstackAccount::create([
+            'user_id' => $owner->id, 'bank' => '9PSB', 'reference' => 'merchant-ref',
+            'provider_reference' => 'provider-ref', 'account_number' => '0123456789',
+        ]);
+        Http::fake(['https://billstack.example.test/v2/thirdparty/getTransaction/' => Http::response([
+            'status' => true, 'data' => [
+                'reference' => 'provider-ref', 'session_id' => 'interbank-ref',
+                'status' => 'PAID', 'is_settled' => false, 'method' => 'INWARD',
+                'bank' => '9PSB', 'nuban' => '0123456789', 'amount' => 5000,
+            ],
+        ])]);
+
+        $this->deliver()->assertOk();
+        $this->deliver()->assertOk();
+
+        $this->assertSame(487500, $owner->refresh()->wallet_balance);
+        $this->assertSame(487500, WalletTransaction::sole()->amount);
+        $this->assertDatabaseCount('billstack_payments', 1);
+        $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertSee('2.50% funding fee');
     }
 
     public function test_unsettled_payments_are_not_credited(): void

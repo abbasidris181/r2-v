@@ -1,4 +1,7 @@
 <div class="mt-4 grid gap-4">
+    @if ((float) $walletFundingFeePercent > 0)
+        <p class="muted">A {{ $walletFundingFeePercent }}% funding fee is deducted from each deposit before it reaches your wallet.</p>
+    @endif
     @if (session('billstack_status'))
         <p role="status" class="text-sm text-emerald-700">{{ session('billstack_status') }}</p>
     @endif

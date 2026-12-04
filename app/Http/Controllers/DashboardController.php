@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\BillstackClient;
 use App\Models\BillstackAccount;
+use App\Models\SiteSetting;
 use App\ServiceAvailability;
 use App\ServiceCatalog;
 use Illuminate\Contracts\View\View;
@@ -63,6 +64,7 @@ class DashboardController extends Controller
             'showTransactions' => $request->routeIs('transactions'),
             'showComplaints' => $request->routeIs('complaints'),
             'billstackAvailable' => $content === null && app(BillstackClient::class)->available(),
+            'walletFundingFeePercent' => $content === null ? SiteSetting::walletFundingFeePercent() : '0',
             'billstackAccounts' => $content === null ? BillstackAccount::query()->where('user_id', $request->user()->id)->get()->keyBy('bank') : collect(),
             'walletBalance' => $request->user()->wallet_balance,
             'whatsappUrl' => $this->whatsappUrl(),

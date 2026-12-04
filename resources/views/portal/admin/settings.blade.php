@@ -1,5 +1,5 @@
 <x-admin-shell title="Site settings" section="settings">
-    <div class="page-banner mb-7"><h1>Site settings</h1><p class="mt-2 text-sm leading-6 text-slate-500">Update your website name and customer support details.</p></div>
+    <div class="page-banner mb-7"><h1>Site settings</h1><p class="mt-2 text-sm leading-6 text-slate-500">Manage account access, wallet funding, branding, and support.</p></div>
     <fieldset @disabled(! auth()->user()->can('settings.edit'))>
     <form method="POST" action="{{ route('admin.settings.save') }}" class="max-w-4xl space-y-6">@csrf
         <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -20,6 +20,15 @@
 <div><label for="setting-whatsappUrl" class="mb-2 block text-sm font-medium">WhatsApp link</label><input name="whatsappUrl" value="{{ data_get($form, 'whatsappUrl', '') }}" id="setting-whatsappUrl" type="url" maxlength="2048" placeholder="https://wa.me/2348012345678" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"><p class="mt-2 text-xs text-slate-500">The floating WhatsApp button opens this link directly. Leave blank to use the number below.</p>@error('whatsappUrl')<p role="alert" class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror</div>
 <div><label for="setting-whatsappNumber" class="mb-2 block text-sm font-medium">WhatsApp number with country code</label><input name="whatsappNumber" value="{{ data_get($form, 'whatsappNumber', '') }}" placeholder="e.g. 2348012345678" id="setting-whatsappNumber" type="tel" maxlength="25"  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"></div>
         </div></section>
+        <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 class="mb-5">Wallet funding</h2>
+            <label for="setting-wallet-funding-fee" class="field-label">Funding fee (%)</label>
+            <input id="setting-wallet-funding-fee" name="walletFundingFeePercent" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0.00" value="{{ $walletFundingFeePercent }}" aria-describedby="wallet-funding-fee-help @error('walletFundingFeePercent') wallet-funding-fee-error @enderror" class="field-input mt-2 max-w-xs">
+            <p id="wallet-funding-fee-help" class="muted mt-2">Deduct this percentage from each new BillStack deposit. Enter 0 for no fee.</p>
+            @error('walletFundingFeePercent')
+                <p id="wallet-funding-fee-error" class="field-error mt-2">{{ $message }}</p>
+            @enderror
+        </section>
         <button type="submit" class="inline-flex items-center justify-center rounded-xl button button-primary disabled:opacity-50">Save settings</button>
     </form>
     </fieldset>

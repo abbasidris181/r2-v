@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Models\BillstackAccount;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Client\ConnectionException;
@@ -48,16 +49,17 @@ class BillstackFundingService
                     $phone = '0'.substr($phone, 3);
                 }
                 $names = preg_split('/\s+/', trim($user->name), 2);
-                $payload = Validator::make([
+                $profile = Validator::make([
                     'email' => $user->email, 'phone' => $phone,
-                    'firstName' => $user->first_name ?: ($names[0] ?? ''),
-                    'lastName' => $user->surname ?: ($names[1] ?? ''),
+                    'firstName' => trim((string) $user->first_name) ?: ($names[0] ?? ''),
+                    'lastName' => trim((string) $user->surname) ?: ($names[1] ?? ''),
                 ], [
                     'email' => ['required', 'email', 'max:254'],
                     'phone' => ['required', 'string', 'regex:/\A0[0-9]{10}\z/'],
                     'firstName' => ['required', 'string', 'max:100'],
                     'lastName' => ['required', 'string', 'max:100'],
                 ], [], ['phone' => 'profile phone number', 'lastName' => 'profile surname'])->validate();
+                $payload = ['reference' => $account->reference] + $profile + ['bank' => $bank];
                 if ($bank === 'PALMPAY') {
                     if (! is_string($user->nin) || preg_match('/\A[0-9]{11}\z/', $user->nin) !== 1) {
                         throw ValidationException::withMessages(['funding' => 'A valid signup NIN is required to create a PalmPay account. Contact support to update your profile.']);
@@ -66,13 +68,18 @@ class BillstackFundingService
                     $payload += ['idType' => 'nin', 'idNumber' => $user->nin];
                 }
                 $account->update(['generation_attempted' => true]);
-                $response = $this->client->post('generateVirtualAccount', $payload + ['reference' => $account->reference, 'bank' => $bank]);
+                $response = $this->client->post('generateVirtualAccount', $payload);
                 if (! $response->successful() || $response->json('status') !== true) {
-                    if (in_array($response->status(), [400, 401, 403, 422, 429], true)) {
+                    $ninRejected = $bank === 'PALMPAY' && $response->json('status') === false
+                        && is_string($response->json('message'))
+                        && strcasecmp(trim($response->json('message')), 'PalmPay: LicenseNumber verification failed') === 0;
+                    if ($ninRejected || in_array($response->status(), [400, 401, 403, 422, 429], true)) {
                         $account->update(['generation_attempted' => false]);
                     }
 
-                    throw ValidationException::withMessages(['funding' => 'BillStack could not reserve the account. Check your details and try again.']);
+                    throw ValidationException::withMessages(['funding' => $ninRejected
+                        ? 'PalmPay could not verify the NIN saved at signup. Check that your profile name and NIN match your identity record, or contact support.'
+                        : 'BillStack could not reserve the account. Check your details and try again.']);
                 }
 
                 return $this->saveAccount($account, $response->json('data'));
@@ -170,17 +177,21 @@ class BillstackFundingService
             if (DB::table('billstack_payments')->where('session_id', $session)->exists()) {
                 return null;
             }
+            $feeBasisPoints = Money::parse(SiteSetting::walletFundingFeePercent());
+            $fee = intdiv($amount * $feeBasisPoints + 5000, 10000);
+            $netAmount = $amount - $fee;
             $oldBalance = $owner->wallet_balance;
-            abort_if($oldBalance > Money::MAX_MINOR - $amount, 503, 'Wallet balance limit reached.');
-            $owner->wallet_balance += $amount;
+            abort_if($oldBalance > Money::MAX_MINOR - $netAmount, 503, 'Wallet balance limit reached.');
+            $owner->wallet_balance += $netAmount;
             $owner->save();
 
             $credit = WalletTransaction::create([
                 'reference' => (string) Str::ulid(), 'request_key' => (string) Str::uuid(),
                 'user_id' => $owner->id, 'actor_id' => $owner->id, 'service' => 'BillStack wallet funding',
-                'type' => 'credit', 'status' => 'completed', 'amount' => $amount,
+                'type' => 'credit', 'status' => 'completed', 'amount' => $netAmount,
                 'old_balance' => $oldBalance, 'new_balance' => $owner->wallet_balance,
-                'reason' => 'BillStack virtual account deposit',
+                'reason' => $fee === 0 ? 'BillStack virtual account deposit'
+                    : 'BillStack deposit of ₦'.Money::format($amount).' less funding fee of ₦'.Money::format($fee),
             ]);
             DB::table('billstack_payments')->insert([
                 'billstack_account_id' => $account->id, 'session_id' => $session,
@@ -192,6 +203,8 @@ class BillstackFundingService
 
         ProviderResponseLogger::event('billstack', $credit ? 'Wallet credited.' : 'Payment already credited.', [
             'session_id' => $session, 'amount_naira' => Money::decimal($amount), 'bank' => $bank, 'wallet_reference' => $credit?->reference,
+            'fee_naira' => $credit === null ? null : Money::decimal($amount - $credit->amount),
+            'credited_naira' => $credit === null ? null : Money::decimal($credit->amount),
         ]);
     }
 
