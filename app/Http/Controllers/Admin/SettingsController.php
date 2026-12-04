@@ -9,9 +9,14 @@ use App\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class SettingsController extends ServicePageController
 {
@@ -29,7 +34,10 @@ class SettingsController extends ServicePageController
         $this->initialize();
         $this->readInput($request->all(), ['siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappUrl', 'walletFundingFeePercent']);
         $this->readCheckboxes($request->all(), ['loginDisabled', 'registrationDisabled']);
-        $this->save();
+        $upload = $request->validate([
+            'siteLogo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+        $this->save($upload['siteLogo'] ?? null);
 
         return $this->finish($request, 'admin.settings', []);
     }
@@ -63,7 +71,16 @@ class SettingsController extends ServicePageController
         $this->registrationDisabled = $settings->get('registration_disabled') === '1';
     }
 
-    private function save(): void
+    public function logo(): StreamedResponse
+    {
+        $path = config('site.logo_path');
+        $disk = Storage::disk('local');
+        abort_unless(is_string($path) && preg_match('~\Asite-logos/[A-Za-z0-9]+\.(?:png|jpg|jpeg|webp)\z~', $path) && $disk->exists($path), 404);
+
+        return $disk->response($path, headers: ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function save(?UploadedFile $logo): void
     {
         Gate::authorize('settings.edit');
         $this->siteName = trim($this->siteName);
@@ -82,22 +99,47 @@ class SettingsController extends ServicePageController
             'registrationDisabled' => ['boolean'],
         ]);
 
-        DB::transaction(function (): void {
-            $settings = [
-                'site_name' => $this->siteName, 'support_email' => $this->supportEmail,
-                'support_phone' => $this->supportPhone, 'whatsapp_number' => $this->whatsappNumber,
-                'whatsapp_url' => $this->whatsappUrl,
-                SiteSetting::WALLET_FUNDING_FEE_PERCENT => Money::decimal(Money::parse($this->walletFundingFeePercent === '' ? '0' : $this->walletFundingFeePercent)),
-                'login_disabled' => $this->loginDisabled ? '1' : '0',
-                'registration_disabled' => $this->registrationDisabled ? '1' : '0',
-            ];
+        $logoPath = $logo?->store('site-logos', 'local');
+        if ($logoPath === false) {
+            throw ValidationException::withMessages(['siteLogo' => 'The logo could not be saved. Please try again.']);
+        }
 
-            foreach ($settings as $key => $value) {
-                SiteSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+        try {
+            $previousLogo = DB::transaction(function () use ($logoPath): ?string {
+                $settings = [
+                    'site_name' => $this->siteName, 'support_email' => $this->supportEmail,
+                    'support_phone' => $this->supportPhone, 'whatsapp_number' => $this->whatsappNumber,
+                    'whatsapp_url' => $this->whatsappUrl,
+                    SiteSetting::WALLET_FUNDING_FEE_PERCENT => Money::decimal(Money::parse($this->walletFundingFeePercent === '' ? '0' : $this->walletFundingFeePercent)),
+                    'login_disabled' => $this->loginDisabled ? '1' : '0',
+                    'registration_disabled' => $this->registrationDisabled ? '1' : '0',
+                ];
+
+                $previousLogo = null;
+                if ($logoPath !== null) {
+                    $previousLogo = SiteSetting::query()->where('key', 'site_logo_path')->lockForUpdate()->value('value');
+                    $settings['site_logo_path'] = $logoPath;
+                }
+
+                foreach ($settings as $key => $value) {
+                    SiteSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+                }
+
+                AdminAudit::create(['actor_id' => Auth::id(), 'event' => 'settings.updated', 'details' => ['keys' => array_keys($settings)]]);
+
+                return $previousLogo;
+            });
+        } catch (Throwable $exception) {
+            if ($logoPath !== null) {
+                Storage::disk('local')->delete($logoPath);
             }
 
-            AdminAudit::create(['actor_id' => Auth::id(), 'event' => 'settings.updated', 'details' => ['keys' => array_keys($settings)]]);
-        });
+            throw $exception;
+        }
+
+        if ($previousLogo !== null) {
+            Storage::disk('local')->delete($previousLogo);
+        }
 
         config(['services.whatsapp.number' => $this->whatsappNumber, 'services.whatsapp.url' => $this->whatsappUrl]);
         session()->flash('status', 'Site settings saved.');

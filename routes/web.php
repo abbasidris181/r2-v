@@ -16,6 +16,8 @@ use App\Models\NinVerificationRecord;
 use App\Models\ServiceRequest;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/site-logo', [Admin\SettingsController::class, 'logo'])->name('site.logo');
+
 Route::middleware('guest')->group(function (): void {
     Route::view('/', 'auth.register')->name('home');
     Route::view('/register', 'auth.register')->name('register');

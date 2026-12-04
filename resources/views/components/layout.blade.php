@@ -12,7 +12,12 @@
     <body class="site">
         <header class="site-header">
             <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 site-nav">
-                <a class="brand" href="{{ route('home') }}" aria-label="{{ config('app.name') }} home">{{ config('app.name') }}</a>
+                <a class="brand flex items-center gap-2" href="{{ route('home') }}" aria-label="{{ config('app.name') }} home">
+                    @if (config('site.logo_path'))
+                        <img src="{{ route('site.logo') }}" alt="" class="size-8 shrink-0 rounded object-contain sm:size-10">
+                    @endif
+                    {{ config('app.name') }}
+                </a>
 
                 <nav aria-label="Account">
                     @auth

@@ -1,7 +1,19 @@
 <x-admin-shell title="Site settings" section="settings">
     <div class="page-banner mb-7"><h1>Site settings</h1><p class="mt-2 text-sm leading-6 text-slate-500">Manage account access, wallet funding, branding, and support.</p></div>
     <fieldset @disabled(! auth()->user()->can('settings.edit'))>
-    <form method="POST" action="{{ route('admin.settings.save') }}" class="max-w-4xl space-y-6">@csrf
+    <form method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.save') }}" class="max-w-4xl space-y-6">@csrf
+        <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 class="mb-5">Website logo</h2>
+            @if (config('site.logo_path'))
+                <img src="{{ route('site.logo') }}" alt="Current website logo" class="mb-4 h-14 max-w-40 rounded-lg object-contain">
+            @endif
+            <label for="setting-site-logo" class="field-label">Upload logo</label>
+            <input id="setting-site-logo" name="siteLogo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="site-logo-help @error('siteLogo') site-logo-error @enderror" class="field-input mt-2">
+            <p id="site-logo-help" class="muted mt-2">PNG, JPG, or WebP up to 2 MB. Save settings to apply it.</p>
+            @error('siteLogo')
+                <p id="site-logo-error" class="field-error mt-2">{{ $message }}</p>
+            @enderror
+        </section>
         <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2>Account access</h2>
             <div class="mt-5 flex flex-col gap-5">

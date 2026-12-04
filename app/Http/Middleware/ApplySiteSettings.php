@@ -16,6 +16,7 @@ class ApplySiteSettings
             $settings = SiteSetting::query()->pluck('value', 'key');
             config([
                 'app.name' => $settings->get('site_name') ?: config('app.name'),
+                'site.logo_path' => $settings->get('site_logo_path'),
                 'site.support_email' => $settings->get('support_email', ''),
                 'site.support_phone' => $settings->get('support_phone', ''),
                 'site.login_disabled' => $settings->get('login_disabled') === '1',

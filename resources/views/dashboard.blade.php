@@ -15,9 +15,13 @@
     <aside id="dashboard-sidebar" x-cloak x-show="sidebarOpen || desktop" x-trap.inert.noscroll="sidebarOpen && !desktop" x-bind:role="desktop ? null : 'dialog'" x-bind:aria-modal="sidebarOpen && !desktop ? 'true' : null" aria-label="Sidebar navigation" class="app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-white/10 bg-ink text-white">
         <div class="flex h-20 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-6">
             <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-3 font-bold tracking-tight">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/20" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" class="size-6"><path d="m12 3 8 5-8 5-8-5 8-5Zm-8 9 8 5 8-5M4 16l8 5 8-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </span>
+                @if (config('site.logo_path'))
+                    <img src="{{ route('site.logo') }}" alt="" class="size-10 shrink-0 rounded-xl object-contain">
+                @else
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/20" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" class="size-6"><path d="m12 3 8 5-8 5-8-5 8-5Zm-8 9 8 5 8-5M4 16l8 5 8-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                @endif
                 <span class="truncate text-lg">{{ config('app.name') }}</span>
             </a>
             <button type="button" x-on:click="sidebarOpen = false" class="rounded-lg p-2 text-sidebar-muted hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-indigo-500 lg:hidden" aria-label="Close sidebar">

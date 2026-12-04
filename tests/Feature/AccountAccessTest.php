@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AccountAccessTest extends TestCase
@@ -16,6 +18,32 @@ class AccountAccessTest extends TestCase
     {
         $this->get(route('home'))->assertOk()->assertViewIs('auth.register');
         $this->get(route('register'))->assertOk()->assertViewIs('auth.register');
+    }
+
+    public function test_admin_can_upload_and_replace_the_public_website_logo(): void
+    {
+        $disk = Storage::fake('local');
+        $this->get(route('site.logo'))->assertNotFound();
+
+        $admin = User::factory()->administrator()->create();
+        $this->actingAs($admin)->post(route('admin.settings.save'), [
+            'siteLogo' => UploadedFile::fake()->image('first.png'),
+        ])->assertRedirectToRoute('admin.settings')->assertSessionHasNoErrors();
+
+        $first = SiteSetting::query()->where('key', 'site_logo_path')->value('value');
+        $disk->assertExists($first);
+
+        $this->post(route('admin.settings.save'), [
+            'siteLogo' => UploadedFile::fake()->image('replacement.png'),
+        ])->assertRedirectToRoute('admin.settings')->assertSessionHasNoErrors();
+
+        $replacement = SiteSetting::query()->where('key', 'site_logo_path')->value('value');
+        $disk->assertExists($replacement);
+        $disk->assertMissing($first);
+
+        auth()->forgetGuards();
+        $this->get(route('login'))->assertOk()->assertSee(route('site.logo'));
+        $this->get(route('site.logo'))->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_registration_creates_an_account_and_signs_the_user_in(): void

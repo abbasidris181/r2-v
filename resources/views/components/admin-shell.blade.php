@@ -4,9 +4,14 @@
     <div x-cloak x-show="navOpen" x-on:click="navOpen = false" class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden" aria-hidden="true"></div>
     <aside aria-label="Admin navigation" x-bind:class="navOpen ? 'translate-x-0' : '-translate-x-full'" class="app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-ink transition-transform lg:translate-x-0! text-white">
         <div class="flex h-12 md:h-[72px] items-center justify-between border-b border-white/10 px-6">
-            <a href="{{ route('admin.dashboard') }}" class="min-w-0">
-                <span class="block truncate text-lg font-bold">{{ config('app.name') }}</span>
-                <span class="text-xs font-semibold uppercase tracking-widest text-indigo-300">Administration</span>
+            <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 items-center gap-2">
+                @if (config('site.logo_path'))
+                    <img src="{{ route('site.logo') }}" alt="" class="size-8 shrink-0 rounded object-contain">
+                @endif
+                <span class="min-w-0">
+                    <span class="block truncate text-lg font-bold">{{ config('app.name') }}</span>
+                    <span class="text-xs font-semibold uppercase tracking-widest text-indigo-300">Administration</span>
+                </span>
             </a>
             <button type="button" x-on:click="navOpen = false" aria-label="Close admin navigation" class="rounded-lg p-2 text-sidebar-muted lg:hidden">&times;</button>
         </div>
